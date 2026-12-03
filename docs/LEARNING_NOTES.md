@@ -16,6 +16,7 @@ These notes turn this project into a course. Each lesson lists the topics to lea
 6. [Data loss and RPO](#6-data-loss-and-rpo)
 7. [Restoring and verifying](#7-restoring-and-verifying)
 8. [Rebuilding a lost server](#8-rebuilding-a-lost-server)
+9. [Backup policy and runbook](#9-backup-policy-and-runbook)
 
 ---
 
@@ -277,5 +278,38 @@ These notes turn this project into a course. Each lesson lists the topics to lea
    → Yes. The rows are the same; only ownership and privileges are wrong.
 3. Why could step r8 not simply use `--create`?
    → A database named `shop_recovery` already existed on the same server.
+
+</details>
+
+---
+
+## 9. Backup policy and runbook
+
+**Files:** [`docs/BACKUP_POLICY.md`](BACKUP_POLICY.md), [`docs/RECOVERY_RUNBOOK.md`](RECOVERY_RUNBOOK.md)
+
+**Key points**
+
+- A **backup policy** answers: what is backed up, how often, where it is kept, for how long, who is responsible and how it is tested. It also states the RPO and RTO targets.
+- The backup frequency sets the **worst-case RPO**: with one backup a day, close to 24 hours of changes can be lost. A lucky incident shortly after a backup does not change that.
+- **3-2-1 rule:** 3 copies, on 2 kinds of storage, 1 in another location. A backup on the same disk as the database is not protection against losing that disk.
+- **Retention** (how long copies are kept) matters because some damage is noticed late: a bad `UPDATE` found after three days needs a backup older than three days.
+- A **runbook** turns knowledge into steps someone else can follow at 03:00. The measured RTO was 28 minutes, and the restore took less than one second of that; a runbook shortens the human part.
+- Write the **limitations** down honestly: manual backups, one copy, no PITR, no encryption. Knowing them is part of the job.
+
+**Pitfalls**
+
+- ⚠️ A policy that is never tested is a wish. Schedule test restores and record their times and results.
+- ⚠️ When the RPO must be minutes, not hours, daily `pg_dump` cannot meet it. That needs WAL archiving and point-in-time recovery.
+- ⚠️ After a recovery, take a **new backup** at once: the old one does not contain salvaged rows or the moved sequences.
+
+<details>
+<summary>Check yourself</summary>
+
+1. Backups run every night at 02:00. What is the worst-case data loss?
+   → Almost 24 hours: an incident just before the next backup loses everything since the last one.
+2. A wrong `UPDATE` is noticed after 10 days. Backups are kept for 7 days. Can the data be recovered from backups?
+   → No. Every kept backup already contains the wrong values; the retention was too short.
+3. The business asks for an RPO of 5 minutes. Is a daily `pg_dump` enough?
+   → No. That needs WAL archiving with point-in-time recovery (or replication).
 
 </details>

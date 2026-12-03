@@ -4,13 +4,28 @@
 
 Bir PostgreSQL 18 veritabanını yedeklediğim, kazara veri kaybını canlandırdığım, yedeği geri yüklediğim ve geri gelen verinin yedekle aynı olduğunu SQL ile kanıtladığım uygulamalı bir laboratuvar projesi.
 
-> **Durum:** Devam ediyor. Yedek, veri kaybı, geri yükleme ve doğrulama tamam: 12 referans değerin hepsi tutuyor, 500 sipariş kayboldu (RPO) ve kurtarma 28 dk 22 sn sürdü (RTO). Ayrıntılar [sonuçlar](evidence/recovery-results.tr.md) dosyasında. İkinci bir sunucuda tam yeniden kurulum da başarılı oldu. Sıradaki adım yedekleme politikası ve kurtarma runbook'u.
+> **Durum:** Tamamlandı. Yedek, veri kaybı, geri yükleme, doğrulama ve ikinci bir sunucuda tam yeniden kurulum yapıldı ve ölçüldü.
 >
 > Bu kişisel bir laboratuvar projesidir, üretim ortamı deneyimi değildir. Tüm veriler yapaydır.
 >
 > **Dil notu:** Reponun ana dili İngilizcedir. SQL dosyalarının Türkçe açıklamalı kopyaları [`sql/tr/`](sql/tr/) klasöründedir; kodları birebir aynıdır.
 
 > 📚 **Bu projeden öğrenmek mi istiyorsun?** [Ders Notları](docs/LEARNING_NOTES.tr.md) ile başla.
+
+## Bir bakışta sonuçlar
+
+| Ölçüm | Sonuç |
+| ----- | ----- |
+| Yedek (Custom format) | 49 MB'lık veritabanı için 0,66 sn, 2,48 MB |
+| Olay | `WHERE`'i olmayan `DELETE`: 251.000 sipariş satırının hepsi gitti |
+| Yeni bir veritabanına geri yükleme | 0,69 sn |
+| Doğrulama | Referans değerlerin **12'si de 12** tutuyor (satır sayıları, özetler, bütünlük, identity konumları) |
+| Kaybolan veri (RPO) | Yedekten sonraki 1 sa 16 dk içinde yazılan 500 sipariş ve 1.000 satır |
+| Kurtarma süresi (RTO) | Olaydan doğrulanmış kurtarmaya **28 dk 22 sn**; geri yükleme bunun 1 saniyesinden azıydı |
+| Güvenlik bulgusu | Yeni bir veritabanına yapılan geri yükleme `CONNECT`'i her role açık bıraktı; tespit edildi ve düzeltildi |
+| Sunucu kaybı | Boş bir sunucuda iki dosyadan 0,72 sn'de yeniden kuruldu; veri, roller, sahiplik ve yetkiler doğrulandı |
+
+Ayrıntılar: [kurtarma sonuçları](evidence/recovery-results.tr.md).
 
 ## 1. Amaç
 
@@ -69,6 +84,15 @@ flowchart LR
 13. *(İsteğe bağlı: sunucu kaybı.)* Başka bir portta ikinci, boş bir PostgreSQL 18 konteyneri başlat. Önce globals dosyasını onda çalıştır (`\restrict`/`\unrestrict` satırları ve iki `ROLE postgres` satırı olmadan), sonra yedeği onun `postgres` veritabanından **Include CREATE DATABASE statement** ile geri yükle. [`sql/tr/11_check_new_server.sql`](sql/tr/11_check_new_server.sql) ve [`sql/tr/06_validate_recovery.sql`](sql/tr/06_validate_recovery.sql) ile kontrol et, sonra konteyneri sil.
 
 **Yedek dosyalarını, rol yedeklerini veya `secrets/` klasörünü asla commit etme.** Yedekler repo dışında saklanır.
+
+## 5. Belgeler
+
+| Belge | İçerik |
+| ----- | ------ |
+| [Kurtarma sonuçları](evidence/recovery-results.tr.md) | Bütün ölçümler: referans değerler, yedek, veri kaybı, geri yükleme, RPO ve RTO, ikinci sunucu |
+| [Yedekleme politikası](docs/BACKUP_POLICY.tr.md) | Ne yedeklenir, ne sıklıkla, nerede tutulur, hedefler ve ölçülenler, bilinen sınırlar |
+| [Kurtarma runbook'u](docs/RECOVERY_RUNBOOK.tr.md) | Çalışan sunucuda veri kaybı ve kaybolan sunucu için adım adım kurtarma, püf noktaları kontrol listesi |
+| [Ders notları](docs/LEARNING_NOTES.tr.md) | Her adım için dersler, püf noktaları ve kontrol soruları |
 
 ## Kullanılan Teknolojiler
 

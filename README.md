@@ -4,13 +4,28 @@
 
 A hands-on lab project in which I back up a PostgreSQL 18 database, simulate accidental data loss, restore the backup and prove with SQL that the restored data matches the backup.
 
-> **Status:** In progress. Backup, data loss, restore and validation are done: all 12 reference values match, 500 orders were lost (RPO) and recovery took 28 min 22 s (RTO). See the [results](evidence/recovery-results.md). A full rebuild on a second server also passed. The backup policy and recovery runbook are next.
+> **Status:** Complete. Backup, data loss, restore, validation and a full rebuild on a second server are done and measured.
 >
 > This is a personal lab project, not production experience. All data is synthetic.
 >
 > **Language note:** English is the main language of this repository. Copies of the SQL files with Turkish learning notes are in [`sql/tr/`](sql/tr/); their code is identical.
 
 > 📚 **Learning from this project?** Start with the [Learning Notes](docs/LEARNING_NOTES.md).
+
+## Results at a glance
+
+| Measurement | Result |
+| ----------- | ------ |
+| Backup (Custom format) | 0.66 s, 2.48 MB for a 49 MB database |
+| Incident | `DELETE` without `WHERE`: all 251,000 order items gone |
+| Restore into a new database | 0.69 s |
+| Validation | **12 of 12** reference values match (row counts, checksums, integrity, identity positions) |
+| Data lost (RPO) | 500 orders and 1,000 items written in the 1 h 16 min after the backup |
+| Recovery time (RTO) | **28 min 22 s** from incident to verified recovery; the restore was under 1 s of it |
+| Security finding | A restore into a new database left `CONNECT` open to every role; detected and fixed |
+| Lost server | Rebuilt from two files on an empty server in 0.72 s; data, roles, ownership and privileges verified |
+
+Details: [recovery results](evidence/recovery-results.md).
 
 ## 1. Goal
 
@@ -69,6 +84,15 @@ flowchart LR
 13. *(Optional: lost server.)* Start a second, empty PostgreSQL 18 container on another port. Run the globals file on it first (without the `\restrict`/`\unrestrict` lines and the two `ROLE postgres` lines), then restore the backup from its `postgres` database with **Include CREATE DATABASE statement**. Check with [`sql/11_check_new_server.sql`](sql/11_check_new_server.sql) and [`sql/06_validate_recovery.sql`](sql/06_validate_recovery.sql), then delete the container.
 
 **Never commit backup files, role dumps or the `secrets/` folder.** Backups are stored outside the repository.
+
+## 5. Documentation
+
+| Document | Contents |
+| -------- | -------- |
+| [Recovery results](evidence/recovery-results.md) | Every measurement: reference values, backup, data loss, restore, RPO and RTO, second server |
+| [Backup policy](docs/BACKUP_POLICY.md) | What is backed up, how often, where it is kept, targets vs. measured values, known limitations |
+| [Recovery runbook](docs/RECOVERY_RUNBOOK.md) | Step-by-step recovery for data loss on a running server and for a lost server, with a pitfalls checklist |
+| [Learning notes](docs/LEARNING_NOTES.md) | Lessons, pitfalls and check questions for each step |
 
 ## Tech Stack
 

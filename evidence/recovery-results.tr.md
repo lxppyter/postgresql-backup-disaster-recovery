@@ -42,6 +42,8 @@ Ekran görüntüsü: [`05_globals_completed.png`](05_globals_completed.png)
 | Öğe | Değer |
 | --- | ----- |
 | Araç | pgAdmin 4 *Backup Globals...* (`pg_dumpall --globals-only`) |
+| Başlangıç | 2026-12-03 19:05:39 (yerel saat) |
+| Süre | 0,11 sn |
 | İçerik | Bütün sunucunun rolleri, rol üyelikleri ve rol ayarları; parolalar SCRAM-SHA-256 hash olarak |
 | Saklama yeri | Repo dışında, veritabanı yedeğinin yanında |
 

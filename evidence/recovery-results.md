@@ -42,6 +42,8 @@ Screenshot: [`05_globals_completed.png`](05_globals_completed.png)
 | Item | Value |
 | ---- | ----- |
 | Tool | pgAdmin 4 *Backup Globals...* (`pg_dumpall --globals-only`) |
+| Started | 2026-12-03 19:05:39 (local time) |
+| Duration | 0.11 s |
 | Content | Roles, role memberships and role settings of the whole server; passwords as SCRAM-SHA-256 hashes |
 | Stored | Outside the repository, next to the database backup |
 

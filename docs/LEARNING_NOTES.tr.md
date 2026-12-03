@@ -16,6 +16,7 @@ Bu notlar projeyi bir derse dönüştürür. Her derste öğrenilecek konular, k
 6. [Veri kaybı ve RPO](#6-veri-kaybı-ve-rpo)
 7. [Geri yüklemek ve doğrulamak](#7-geri-yüklemek-ve-doğrulamak)
 8. [Kaybolan bir sunucuyu yeniden kurmak](#8-kaybolan-bir-sunucuyu-yeniden-kurmak)
+9. [Yedekleme politikası ve runbook](#9-yedekleme-politikası-ve-runbook)
 
 ---
 
@@ -277,5 +278,38 @@ Bu notlar projeyi bir derse dönüştürür. Her derste öğrenilecek konular, k
    → Evet. Satırlar aynıdır; yalnızca sahiplik ve yetkiler yanlıştır.
 3. r8 adımında neden doğrudan `--create` kullanılamadı?
    → Aynı sunucuda `shop_recovery` adında bir veritabanı zaten vardı.
+
+</details>
+
+---
+
+## 9. Yedekleme politikası ve runbook
+
+**Dosyalar:** [`docs/BACKUP_POLICY.tr.md`](BACKUP_POLICY.tr.md), [`docs/RECOVERY_RUNBOOK.tr.md`](RECOVERY_RUNBOOK.tr.md)
+
+**Ana noktalar**
+
+- Bir **yedekleme politikası** şunları cevaplar: ne yedeklenir, ne sıklıkla, nerede tutulur, ne kadar süre, kim sorumludur ve nasıl test edilir. RPO ve RTO hedeflerini de belirtir.
+- Yedekleme sıklığı **en kötü durumdaki RPO**'yu belirler: günde bir yedekle 24 saate yakın değişiklik kaybolabilir. Yedekten kısa süre sonra yaşanan şanslı bir olay bunu değiştirmez.
+- **3-2-1 kuralı:** 3 kopya, 2 tür depolama, 1'i başka bir konumda. Veritabanıyla aynı diskteki bir yedek, o diskin kaybına karşı koruma değildir.
+- **Saklama süresi** önemlidir, çünkü bazı hasarlar geç fark edilir: üç gün sonra bulunan yanlış bir `UPDATE`, üç günden eski bir yedeğe ihtiyaç duyar.
+- Bir **runbook**, bilgiyi başka birinin gece 03:00'te uygulayabileceği adımlara çevirir. Ölçülen RTO 28 dakikaydı ve geri yükleme bunun bir saniyesini bile almadı; runbook insan kısmını kısaltır.
+- **Sınırları** dürüstçe yaz: elle alınan yedekler, tek kopya, PITR yok, şifreleme yok. Bunları bilmek işin parçasıdır.
+
+**Püf noktaları**
+
+- ⚠️ Hiç test edilmeyen bir politika bir dilektir. Test geri yüklemelerini planla, sürelerini ve sonuçlarını kaydet.
+- ⚠️ RPO saat değil dakika olmak zorundaysa günlük `pg_dump` bunu karşılayamaz. Bunun için WAL arşivleme ve belirli bir ana dönme (PITR) gerekir.
+- ⚠️ Kurtarmadan sonra hemen **yeni bir yedek** al: eskisi kurtarılan satırları ve taşınan sequence'leri içermez.
+
+<details>
+<summary>Kendini kontrol et</summary>
+
+1. Yedekler her gece 02:00'de alınıyor. En kötü durumda ne kadar veri kaybolur?
+   → Yaklaşık 24 saat: bir sonraki yedekten hemen önce yaşanan bir olay, son yedekten beri olan her şeyi kaybettirir.
+2. Yanlış bir `UPDATE` 10 gün sonra fark ediliyor. Yedekler 7 gün tutuluyor. Veri yedeklerden kurtarılabilir mi?
+   → Hayır. Saklanan her yedek zaten yanlış değerleri içeriyor; saklama süresi çok kısaydı.
+3. İş birimi 5 dakikalık bir RPO istiyor. Günlük `pg_dump` yeterli mi?
+   → Hayır. WAL arşivleme ile belirli bir ana dönme (ya da replikasyon) gerekir.
 
 </details>
