@@ -1,0 +1,58 @@
+# PostgreSQL Backup and Disaster Recovery
+
+🇬🇧 **English** | 🇹🇷 [Türkçe](README.tr.md)
+
+A hands-on lab project in which I back up a PostgreSQL 18 database, simulate accidental data loss, restore the backup and prove with SQL that the restored data matches the backup.
+
+> **Status:** In progress. The database and tables are created. Loading test data is next.
+>
+> This is a personal lab project, not production experience. All data is synthetic.
+>
+> **Language note:** English is the main language of this repository. Copies of the SQL files with Turkish learning notes are in [`sql/tr/`](sql/tr/); their code is identical.
+
+> 📚 **Learning from this project?** Start with the [Learning Notes](docs/LEARNING_NOTES.md).
+
+## 1. Goal
+
+A backup that has never been restored is not a backup. This project:
+
+1. takes a backup and records reference values (row counts and checksums) at backup time,
+2. deletes data on purpose,
+3. restores the backup into a new, empty database,
+4. compares the restored data with the reference values,
+5. measures how much data was lost (RPO) and how long recovery took (RTO).
+
+## 2. Environment
+
+This project uses the same Docker server as [postgresql-secure-administration](https://github.com/lxppyter/postgresql-secure-administration), with its own database, `shop_recovery`. The roles from that project already exist on the server.
+
+```mermaid
+flowchart LR
+    A["pgAdmin 4 on Windows"] -->|"127.0.0.1:5433"| B["PostgreSQL 18 in Docker"]
+    B --> C[("shopdb (project 1)")]
+    B --> D[("shop_recovery (this project)")]
+    A -->|"Backup / Restore"| E["Backup files outside the repository"]
+```
+
+## 3. Implementation
+
+| Step | File                                             | Description                                                       |
+| ---- | ------------------------------------------------ | ----------------------------------------------------------------- |
+| 1    | [`sql/01_roles.sql`](sql/01_roles.sql)           | Roles (skip if they already exist from the first project)         |
+| 2    | [`sql/02_database.sql`](sql/02_database.sql)     | `shop_recovery` database                                          |
+| 3    | [`sql/03_schema.sql`](sql/03_schema.sql)         | `app` schema and three tables owned by `shop_owner`               |
+| 4    | [`sql/04_privileges.sql`](sql/04_privileges.sql) | Least-privilege grants, as in the first project                   |
+
+## 4. How to Reproduce
+
+**Requirements:** Docker Desktop, pgAdmin 4, and the `db` service from the first project running.
+
+1. Run [`sql/01_roles.sql`](sql/01_roles.sql) in the `postgres` database only if the roles do not exist yet.
+2. Run [`sql/02_database.sql`](sql/02_database.sql) on its own in the `postgres` database.
+3. Connect to `shop_recovery`, then run [`sql/03_schema.sql`](sql/03_schema.sql) and [`sql/04_privileges.sql`](sql/04_privileges.sql).
+
+**Never commit backup files, role dumps or the `secrets/` folder.** Backups are stored outside the repository.
+
+## Tech Stack
+
+PostgreSQL 18 · Docker Compose · pgAdmin 4 · SQL

@@ -1,0 +1,58 @@
+# PostgreSQL Yedekleme ve Felaket Kurtarma
+
+🇬🇧 [English](README.md) | 🇹🇷 **Türkçe**
+
+Bir PostgreSQL 18 veritabanını yedeklediğim, kazara veri kaybını canlandırdığım, yedeği geri yüklediğim ve geri gelen verinin yedekle aynı olduğunu SQL ile kanıtladığım uygulamalı bir laboratuvar projesi.
+
+> **Durum:** Devam ediyor. Veritabanı ve tablolar oluşturuldu. Sıradaki adım test verisini yüklemek.
+>
+> Bu kişisel bir laboratuvar projesidir, üretim ortamı deneyimi değildir. Tüm veriler yapaydır.
+>
+> **Dil notu:** Reponun ana dili İngilizcedir. SQL dosyalarının Türkçe açıklamalı kopyaları [`sql/tr/`](sql/tr/) klasöründedir; kodları birebir aynıdır.
+
+> 📚 **Bu projeden öğrenmek mi istiyorsun?** [Ders Notları](docs/LEARNING_NOTES.tr.md) ile başla.
+
+## 1. Amaç
+
+Hiç geri yüklenmemiş bir yedek, yedek değildir. Bu proje:
+
+1. yedek alır ve yedek anındaki referans değerleri (satır sayıları ve özetler) kaydeder,
+2. veriyi bilerek siler,
+3. yedeği yeni ve boş bir veritabanına geri yükler,
+4. geri gelen veriyi referans değerlerle karşılaştırır,
+5. ne kadar veri kaybedildiğini (RPO) ve kurtarmanın ne kadar sürdüğünü (RTO) ölçer.
+
+## 2. Ortam
+
+Bu proje [postgresql-secure-administration](https://github.com/lxppyter/postgresql-secure-administration) ile aynı Docker sunucusunu kullanır, ama kendi veritabanı vardır: `shop_recovery`. O projenin rolleri sunucuda zaten mevcuttur.
+
+```mermaid
+flowchart LR
+    A["Windows üzerinde pgAdmin 4"] -->|"127.0.0.1:5433"| B["Docker'da PostgreSQL 18"]
+    B --> C[("shopdb (1. proje)")]
+    B --> D[("shop_recovery (bu proje)")]
+    A -->|"Yedekleme / Geri yükleme"| E["Repo dışındaki yedek dosyaları"]
+```
+
+## 3. Uygulama Adımları
+
+| Adım | Dosya                                                  | Açıklama                                                   |
+| ---- | ------------------------------------------------------ | ---------------------------------------------------------- |
+| 1    | [`sql/tr/01_roles.sql`](sql/tr/01_roles.sql)           | Roller (ilk projeden zaten varsa atla)                     |
+| 2    | [`sql/tr/02_database.sql`](sql/tr/02_database.sql)     | `shop_recovery` veritabanı                                 |
+| 3    | [`sql/tr/03_schema.sql`](sql/tr/03_schema.sql)         | `app` şeması ve sahibi `shop_owner` olan üç tablo          |
+| 4    | [`sql/tr/04_privileges.sql`](sql/tr/04_privileges.sql) | En az yetki, ilk projedeki gibi                            |
+
+## 4. Nasıl Tekrar Kurulur
+
+**Gereksinimler:** Docker Desktop, pgAdmin 4 ve ilk projedeki `db` servisinin çalışıyor olması.
+
+1. [`sql/tr/01_roles.sql`](sql/tr/01_roles.sql) dosyasını, roller henüz yoksa `postgres` veritabanında çalıştır.
+2. [`sql/tr/02_database.sql`](sql/tr/02_database.sql) dosyasını `postgres` veritabanında tek başına çalıştır.
+3. `shop_recovery`'ye bağlan, sonra [`sql/tr/03_schema.sql`](sql/tr/03_schema.sql) ve [`sql/tr/04_privileges.sql`](sql/tr/04_privileges.sql) dosyalarını çalıştır.
+
+**Yedek dosyalarını, rol yedeklerini veya `secrets/` klasörünü asla commit etme.** Yedekler repo dışında saklanır.
+
+## Kullanılan Teknolojiler
+
+PostgreSQL 18 · Docker Compose · pgAdmin 4 · SQL
