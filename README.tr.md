@@ -4,7 +4,7 @@
 
 Bir PostgreSQL 18 veritabanını yedeklediğim, kazara veri kaybını canlandırdığım, yedeği geri yüklediğim ve geri gelen verinin yedekle aynı olduğunu SQL ile kanıtladığım uygulamalı bir laboratuvar projesi.
 
-> **Durum:** Devam ediyor. Yedek, veri kaybı, geri yükleme ve doğrulama tamam: 12 referans değerin hepsi tutuyor, 500 sipariş kayboldu (RPO) ve kurtarma 28 dk 22 sn sürdü (RTO). Ayrıntılar [sonuçlar](evidence/recovery-results.tr.md) dosyasında. Sıradaki adım yedekleme politikası ve kurtarma runbook'u.
+> **Durum:** Devam ediyor. Yedek, veri kaybı, geri yükleme ve doğrulama tamam: 12 referans değerin hepsi tutuyor, 500 sipariş kayboldu (RPO) ve kurtarma 28 dk 22 sn sürdü (RTO). Ayrıntılar [sonuçlar](evidence/recovery-results.tr.md) dosyasında. İkinci bir sunucuda tam yeniden kurulum da başarılı oldu. Sıradaki adım yedekleme politikası ve kurtarma runbook'u.
 >
 > Bu kişisel bir laboratuvar projesidir, üretim ortamı deneyimi değildir. Tüm veriler yapaydır.
 >
@@ -48,6 +48,7 @@ flowchart LR
 | 8    | [`sql/tr/08_simulate_data_loss.sql`](sql/tr/08_simulate_data_loss.sql) | Kaza: `WHERE`'i olmayan bir `DELETE`; yalnızca `shop_recovery`'de çalışacak şekilde korumalı |
 | 9    | [`sql/tr/09_after_restore_checks.sql`](sql/tr/09_after_restore_checks.sql) | Geri yüklemeden sonra: istatistikleri yenile, veritabanı yetkilerini orijinalle karşılaştır |
 | 10   | [`sql/tr/10_fix_database_privileges.sql`](sql/tr/10_fix_database_privileges.sql) | Yeni bir veritabanına yapılan geri yüklemenin getirmediği veritabanı yetkilerini geri ver |
+| 11   | [`sql/tr/11_check_new_server.sql`](sql/tr/11_check_new_server.sql) | İkinci sunucu: tam yeniden kurulumdan sonra roller, üyelikler, sahiplik ve yetkiler |
 
 ## 4. Nasıl Tekrar Kurulur
 
@@ -65,6 +66,7 @@ flowchart LR
 10. `postgres` veritabanında `CREATE DATABASE shop_recovery_restored;` komutunu tek başına çalıştır. Yeni veritabanına sağ tıkla → **Restore...**, yedek dosyasını seç ve süreyi not et.
 11. `shop_recovery_restored`'da [`sql/tr/09_after_restore_checks.sql`](sql/tr/09_after_restore_checks.sql) dosyasını, sonra [`sql/tr/10_fix_database_privileges.sql`](sql/tr/10_fix_database_privileges.sql) dosyasını, sonra kontrolü tekrar çalıştır.
 12. `shop_recovery_restored`'da [`sql/tr/06_validate_recovery.sql`](sql/tr/06_validate_recovery.sql) dosyasını çalıştır ve her değeri referans değerlerle karşılaştır.
+13. *(İsteğe bağlı: sunucu kaybı.)* Başka bir portta ikinci, boş bir PostgreSQL 18 konteyneri başlat. Önce globals dosyasını onda çalıştır (`\restrict`/`\unrestrict` satırları ve iki `ROLE postgres` satırı olmadan), sonra yedeği onun `postgres` veritabanından **Include CREATE DATABASE statement** ile geri yükle. [`sql/tr/11_check_new_server.sql`](sql/tr/11_check_new_server.sql) ve [`sql/tr/06_validate_recovery.sql`](sql/tr/06_validate_recovery.sql) ile kontrol et, sonra konteyneri sil.
 
 **Yedek dosyalarını, rol yedeklerini veya `secrets/` klasörünü asla commit etme.** Yedekler repo dışında saklanır.
 

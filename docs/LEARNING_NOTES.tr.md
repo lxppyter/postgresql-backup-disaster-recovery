@@ -15,6 +15,7 @@ Bu notlar projeyi bir derse dönüştürür. Her derste öğrenilecek konular, k
 5. [Rolleri yedeklemek (globals)](#5-rolleri-yedeklemek-globals)
 6. [Veri kaybı ve RPO](#6-veri-kaybı-ve-rpo)
 7. [Geri yüklemek ve doğrulamak](#7-geri-yüklemek-ve-doğrulamak)
+8. [Kaybolan bir sunucuyu yeniden kurmak](#8-kaybolan-bir-sunucuyu-yeniden-kurmak)
 
 ---
 
@@ -243,5 +244,38 @@ Bu notlar projeyi bir derse dönüştürür. Her derste öğrenilecek konular, k
    → 100000; bir sonraki sipariş 100001 alır: kaybolan bir siparişe zaten ait olan bir id.
 3. 100.001–100.500 numaralı siparişleri hasarlı veritabanından geri yüklenene kopyalıyorsun. Neyi kurtarırsın, ne hâlâ kayıptır?
    → Kurtarılan: 500 sipariş kaydı (müşteri, durum, tutar, zaman). Kayıp: iki veritabanında da olmayan 1.000 ürün satırı.
+
+</details>
+
+---
+
+## 8. Kaybolan bir sunucuyu yeniden kurmak
+
+**Dosya:** [`sql/tr/11_check_new_server.sql`](../sql/tr/11_check_new_server.sql) · **Sonuçlar:** [`evidence/recovery-results.tr.md`](../evidence/recovery-results.tr.md)
+
+**Ana noktalar**
+
+- Sunucunun tamamı gittiğinde **iki dosya** gerekir: globals (roller) ve veritabanı yedeği. Biri olmadan diğeri kurtarma değildir.
+- Sıra sabittir: **1. globals, 2. veritabanı.** Yedek rollere adlarıyla başvurur (`OWNER TO shop_owner`, `GRANT ... TO app_ro`); roller henüz yoksa bu komutlar başarısız olur.
+- **`--create`** ile (pgAdmin: *Include CREATE DATABASE statement*), `postgres` veritabanına bağlıyken geri yükle. Geri yükleme o zaman veritabanını oluşturur ve saklanan yetkilerini ve ayarlarını uygular.
+- Tam yeniden kurulumdan sonra iki farklı şeyi kontrol et: **veriyi** (`06_validate_recovery.sql`) ve **güvenliği** (`11_check_new_server.sql`: roller, üyelikler, sahiplik, yetkiler).
+- Üretim verisinin kopyasını tutan bir test sunucusu başlı başına bir risktir: test bitince kaldır.
+
+**Püf noktaları**
+
+- ⚠️ Roller eksikken geri yükleme yine bütün satırları yükler ve her özet tutar; ama sahipler `postgres` olur, yetkiler eksik kalır ve PUBLIC bağlanabilir. **Verinin tutması, geri yüklemenin doğru olduğunu kanıtlamaz.**
+- ⚠️ Yeni `pg_dump`/`pg_dumpall` sürümleri (2025'ten itibaren) düz SQL dosyalarına `\restrict` ve `\unrestrict` satırları yazar. Bunlar `psql` komutlarıdır; pgAdmin'in Query Tool'u bunları çalıştıramaz. Ya sil ya da dosyayı `psql` ile çalıştır.
+- ⚠️ Globals dosyası `CREATE ROLE postgres` satırını ve eski sunucunun `postgres` parola hash'ini içerir. Yeni sunucuda ilk satır hata verir, ikincisi süper kullanıcı parolasını değiştirir. Bilinçli karar ver; bu laboratuvarda iki satır da silindi.
+- ⚠️ pgAdmin bir dosyayı tek parça çalıştırır: tek bir hata, içindeki **hiçbir şeyin** uygulanmadığı anlamına gelir.
+
+<details>
+<summary>Kendini kontrol et</summary>
+
+1. Yeni bir sunucuda önce yedeği, sonra globals'ı geri yüklüyorsun. `app` şemasının sahibi kim olur?
+   → `postgres`, yani geri yüklemeyi çalıştıran kullanıcı.
+2. Bu yanlış sırada `06_validate_recovery.sql` özetleri yine tutar mı?
+   → Evet. Satırlar aynıdır; yalnızca sahiplik ve yetkiler yanlıştır.
+3. r8 adımında neden doğrudan `--create` kullanılamadı?
+   → Aynı sunucuda `shop_recovery` adında bir veritabanı zaten vardı.
 
 </details>

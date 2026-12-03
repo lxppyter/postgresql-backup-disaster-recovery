@@ -126,3 +126,19 @@ The 500 lost orders still exist in the damaged `shop_recovery`; only their items
 - The data loss is set by **how old the last backup is**, not by how fast the restore runs. With one backup taken by hand, everything since that backup is at risk. More frequent backups or WAL archiving with point-in-time recovery would reduce it.
 - A restore into a new database **does not bring back database-level privileges**: without the check in step r8, every role on the server could have connected to the restored database.
 - This is a small lab database on one computer. The times show the method, not what a production database would need.
+
+## 9. Second server: rebuilding after a lost server (optional)
+
+A second, empty PostgreSQL 18 container (port 5434, no volume) stood in for a brand-new server. Only the two backup files were used. Screenshots: [`10_new_server_restore.png`](10_new_server_restore.png), [`10_new_server_checks.png`](10_new_server_checks.png), [`10_new_server_validation.png`](10_new_server_validation.png)
+
+| Step | What was done | Result |
+| ---- | ------------- | ------ |
+| 1 | Globals file run in the `postgres` database, without the `\restrict`/`\unrestrict` lines and the two `ROLE postgres` lines | All application roles and memberships created |
+| 2 | Backup restored from the `postgres` database with **Include CREATE DATABASE statement** (`pg_restore --create`), on 2026-12-03 | 0.72 s, no errors |
+| 3 | [`sql/11_check_new_server.sql`](../sql/11_check_new_server.sql) | Roles present, database privileges same as the original, PUBLIC cannot connect, `shop_owner` owns the schema and all tables |
+| 4 | [`sql/06_validate_recovery.sql`](../sql/06_validate_recovery.sql) | All 12 values identical to the reference values |
+| 5 | Test server removed from pgAdmin, container stopped and deleted | No extra copy of the data and password hashes left |
+
+**Why the order matters (tested before this run on throwaway servers):** restoring the backup *before* the roles gives 10 errors. The schema and tables are then owned by `postgres`, the table grants are missing and PUBLIC can connect, **while all checksums still match**. Data checks alone would call that restore a success.
+
+**Why `--create` here but not in step r8:** with `--create`, the restore creates the database itself and applies its stored privileges, so the r8 problem does not appear. In r8 it could not be used, because a database named `shop_recovery` already existed on the same server.

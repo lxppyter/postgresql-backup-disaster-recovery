@@ -126,3 +126,19 @@ Kaybolan 500 sipariş, hasarlı `shop_recovery`'de hâlâ duruyor; yalnızca sat
 - Veri kaybını geri yüklemenin hızı değil, **son yedeğin ne kadar eski olduğu** belirler. Elle alınan tek bir yedekle, o yedekten sonraki her şey risk altındadır. Daha sık yedek ya da WAL arşivleme ile belirli bir ana dönme (PITR) bunu azaltır.
 - Yeni bir veritabanına yapılan geri yükleme **veritabanı seviyesindeki yetkileri geri getirmez**: r8'deki kontrol olmasaydı sunucudaki her rol geri yüklenen veritabanına bağlanabilirdi.
 - Bu, tek bilgisayardaki küçük bir laboratuvar veritabanıdır. Süreler yöntemi gösterir, üretimdeki bir veritabanının ihtiyacını değil.
+
+## 9. İkinci sunucu: sunucu kaybından sonra yeniden kurulum (isteğe bağlı)
+
+İkinci, boş bir PostgreSQL 18 konteyneri (port 5434, volume yok) yepyeni bir sunucu yerine kullanıldı. Yalnızca iki yedek dosyası kullanıldı. Ekran görüntüleri: [`10_new_server_restore.png`](10_new_server_restore.png), [`10_new_server_checks.png`](10_new_server_checks.png), [`10_new_server_validation.png`](10_new_server_validation.png)
+
+| Adım | Yapılan | Sonuç |
+| ---- | ------- | ----- |
+| 1 | Globals dosyası `postgres` veritabanında, `\restrict`/`\unrestrict` satırları ve iki `ROLE postgres` satırı olmadan çalıştırıldı | Bütün uygulama rolleri ve üyelikleri oluşturuldu |
+| 2 | Yedek, `postgres` veritabanından **Include CREATE DATABASE statement** (`pg_restore --create`) ile geri yüklendi, 2026-12-03 | 0,72 sn, hatasız |
+| 3 | [`sql/tr/11_check_new_server.sql`](../sql/tr/11_check_new_server.sql) | Roller var, veritabanı yetkileri orijinaliyle aynı, PUBLIC bağlanamıyor, şemanın ve bütün tabloların sahibi `shop_owner` |
+| 4 | [`sql/tr/06_validate_recovery.sql`](../sql/tr/06_validate_recovery.sql) | 12 değerin hepsi referans değerlerle aynı |
+| 5 | Test sunucusu pgAdmin'den kaldırıldı, konteyner durduruldu ve silindi | Verinin ve parola hash'lerinin fazladan kopyası kalmadı |
+
+**Sıra neden önemli (bu çalışmadan önce deneme sunucularında test edildi):** yedeği rollerden *önce* geri yüklemek 10 hata verir. Şema ve tabloların sahibi `postgres` olur, tablo yetkileri eksik kalır ve PUBLIC bağlanabilir; **ama bütün özetler yine tutar**. Yalnızca veri kontrolleri bu geri yüklemeyi başarılı sayardı.
+
+**Neden burada `--create` var ama r8'de yok:** `--create` ile veritabanını geri yüklemenin kendisi oluşturur ve saklanan yetkilerini uygular; bu yüzden r8'deki sorun ortaya çıkmaz. r8'de kullanılamazdı, çünkü aynı sunucuda `shop_recovery` adında bir veritabanı zaten vardı.

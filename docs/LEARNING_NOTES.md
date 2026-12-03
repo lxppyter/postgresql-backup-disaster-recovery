@@ -15,6 +15,7 @@ These notes turn this project into a course. Each lesson lists the topics to lea
 5. [Backing up roles (globals)](#5-backing-up-roles-globals)
 6. [Data loss and RPO](#6-data-loss-and-rpo)
 7. [Restoring and verifying](#7-restoring-and-verifying)
+8. [Rebuilding a lost server](#8-rebuilding-a-lost-server)
 
 ---
 
@@ -243,5 +244,38 @@ These notes turn this project into a course. Each lesson lists the topics to lea
    → 100000, and the next order gets 100001: an id that already belonged to a lost order.
 3. You copy orders 100,001–100,500 from the damaged database into the restored one. What do you recover, and what is still lost?
    → Recovered: the 500 order rows (customer, status, total, time). Lost: their 1,000 items, which are in neither database.
+
+</details>
+
+---
+
+## 8. Rebuilding a lost server
+
+**File:** [`sql/11_check_new_server.sql`](../sql/11_check_new_server.sql) · **Results:** [`evidence/recovery-results.md`](../evidence/recovery-results.md)
+
+**Key points**
+
+- When the whole server is gone, you need **two files**: the globals (roles) and the database backup. One without the other is not a recovery.
+- The order is fixed: **1. globals, 2. database.** The backup refers to roles by name (`OWNER TO shop_owner`, `GRANT ... TO app_ro`); if they do not exist yet, those statements fail.
+- Restore with **`--create`** (pgAdmin: *Include CREATE DATABASE statement*), connected to the `postgres` database. The restore then creates the database and applies its stored privileges and settings.
+- After a full rebuild, check two different things: **the data** (`06_validate_recovery.sql`) and **the security** (`11_check_new_server.sql`: roles, memberships, ownership, privileges).
+- A test server holding a copy of production data is a risk of its own: remove it when the test is done.
+
+**Pitfalls**
+
+- ⚠️ With the roles missing, the restore still loads all rows and every checksum matches, but owners become `postgres`, grants are missing and PUBLIC can connect. **Matching data does not prove a correct restore.**
+- ⚠️ Recent `pg_dump`/`pg_dumpall` versions (from 2025 on) write `\restrict` and `\unrestrict` lines into plain SQL files. These are `psql` commands; pgAdmin's Query Tool cannot run them. Remove them, or run the file with `psql`.
+- ⚠️ The globals file contains `CREATE ROLE postgres` and the old server's `postgres` password hash. On a new server the first line fails, and the second one changes its superuser password. Decide on purpose; in this lab both lines were removed.
+- ⚠️ pgAdmin runs a file as one batch: a single error means **nothing** in it was applied.
+
+<details>
+<summary>Check yourself</summary>
+
+1. On a new server you restore the backup first and the globals second. Who owns the schema `app`?
+   → `postgres`, the user who ran the restore.
+2. In that wrong order, do the checksums in `06_validate_recovery.sql` still match?
+   → Yes. The rows are the same; only ownership and privileges are wrong.
+3. Why could step r8 not simply use `--create`?
+   → A database named `shop_recovery` already existed on the same server.
 
 </details>

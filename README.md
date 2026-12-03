@@ -4,7 +4,7 @@
 
 A hands-on lab project in which I back up a PostgreSQL 18 database, simulate accidental data loss, restore the backup and prove with SQL that the restored data matches the backup.
 
-> **Status:** In progress. Backup, data loss, restore and validation are done: all 12 reference values match, 500 orders were lost (RPO) and recovery took 28 min 22 s (RTO). See the [results](evidence/recovery-results.md). The backup policy and recovery runbook are next.
+> **Status:** In progress. Backup, data loss, restore and validation are done: all 12 reference values match, 500 orders were lost (RPO) and recovery took 28 min 22 s (RTO). See the [results](evidence/recovery-results.md). A full rebuild on a second server also passed. The backup policy and recovery runbook are next.
 >
 > This is a personal lab project, not production experience. All data is synthetic.
 >
@@ -48,6 +48,7 @@ flowchart LR
 | 8    | [`sql/08_simulate_data_loss.sql`](sql/08_simulate_data_loss.sql) | The accident: a `DELETE` without `WHERE`, guarded so it runs only in `shop_recovery` |
 | 9    | [`sql/09_after_restore_checks.sql`](sql/09_after_restore_checks.sql) | After the restore: refresh statistics, compare database privileges with the original |
 | 10   | [`sql/10_fix_database_privileges.sql`](sql/10_fix_database_privileges.sql) | Restore the database-level privileges a restore into a new database does not bring back |
+| 11   | [`sql/11_check_new_server.sql`](sql/11_check_new_server.sql) | Second server: roles, memberships, ownership and privileges after a full rebuild |
 
 ## 4. How to Reproduce
 
@@ -65,6 +66,7 @@ flowchart LR
 10. Run `CREATE DATABASE shop_recovery_restored;` on its own in the `postgres` database. Right-click the new database → **Restore...**, choose the backup file and record the duration.
 11. Run [`sql/09_after_restore_checks.sql`](sql/09_after_restore_checks.sql) in `shop_recovery_restored`, then [`sql/10_fix_database_privileges.sql`](sql/10_fix_database_privileges.sql), then the check again.
 12. Run [`sql/06_validate_recovery.sql`](sql/06_validate_recovery.sql) in `shop_recovery_restored` and compare every value with the reference values.
+13. *(Optional: lost server.)* Start a second, empty PostgreSQL 18 container on another port. Run the globals file on it first (without the `\restrict`/`\unrestrict` lines and the two `ROLE postgres` lines), then restore the backup from its `postgres` database with **Include CREATE DATABASE statement**. Check with [`sql/11_check_new_server.sql`](sql/11_check_new_server.sql) and [`sql/06_validate_recovery.sql`](sql/06_validate_recovery.sql), then delete the container.
 
 **Never commit backup files, role dumps or the `secrets/` folder.** Backups are stored outside the repository.
 
