@@ -10,6 +10,7 @@ These notes turn this project into a course. Each lesson lists the topics to lea
 
 1. [Backup and recovery basics](#1-backup-and-recovery-basics)
 2. [Server, databases and test data](#2-server-databases-and-test-data)
+3. [Proving that two copies of data are the same](#3-proving-that-two-copies-of-data-are-the-same)
 
 ---
 
@@ -74,5 +75,38 @@ These notes turn this project into a course. Each lesson lists the topics to lea
    → So every run produces the same rows, and counts and checksums can be compared.
 3. Does `FOREIGN KEY (order_id) REFERENCES app.orders (id)` create an index on `order_items.order_id`?
    → No. Only the referenced primary key has an index.
+
+</details>
+
+---
+
+## 3. Proving that two copies of data are the same
+
+**File:** [`sql/06_validate_recovery.sql`](../sql/06_validate_recovery.sql)
+
+**Key points**
+
+- "The restore finished without errors" does not prove the data is correct. Compare **reference values** taken at backup time with the same values taken after the restore.
+- **Row counts** show that rows are missing or extra, but not that their content is right.
+- A **checksum** (`md5(string_agg(t::text, '|' ORDER BY t.id))`) turns a whole table into one short value. If a single character in a single row changes, the checksum changes.
+- `ORDER BY t.id` is required: without it the rows can come in a different order and the same data gives a different checksum.
+- **Integrity checks** (orphan rows, wrong totals) look at the data itself, because a restore that fails halfway can leave tables loaded without their constraints.
+- **Identity positions** (`pg_sequences.last_value`) must come back too. If a sequence restarts lower, the next `INSERT` tries to reuse an existing id and fails.
+
+**Pitfalls**
+
+- ⚠️ `t::text` prints a `timestamptz` in the **session's time zone**. Tested: the same `customers` table gives `a338937201b03ac0d1df7ab5838a361d` with `TimeZone = 'UTC'` and `ac84a664bc212176de9050ecbaf9ce66` with `Europe/Istanbul`. That is why the file starts with `SET TimeZone = 'UTC'` and `SET DateStyle = 'ISO, MDY'`.
+- ⚠️ pgAdmin shows only the result of the **last** statement. The file therefore returns everything in one result set.
+- ⚠️ MD5 is fine for spotting accidental differences; it is not a security feature. Do not use it to protect passwords or against deliberate tampering.
+
+<details>
+<summary>Check yourself</summary>
+
+1. After a restore, every table has the right row count, but one customer's e-mail address is different. Which check catches it: the row count or the checksum?
+   → The checksum. The row count is still the same.
+2. You run the validation file without the `SET TimeZone` line, once from a session in UTC and once from a session in Europe/Istanbul. Will the `orders` checksums match?
+   → No. `created_at` is printed differently, so the text and the checksum change, even though the data is the same.
+3. Why does the file return one result set instead of four separate `SELECT`s?
+   → pgAdmin shows only the last statement's result; one set is also easier to screenshot and compare.
 
 </details>

@@ -4,7 +4,7 @@
 
 A hands-on lab project in which I back up a PostgreSQL 18 database, simulate accidental data loss, restore the backup and prove with SQL that the restored data matches the backup.
 
-> **Status:** In progress. The database, tables and test data are ready. Validation queries are next.
+> **Status:** In progress. The database, test data and validation query are ready. Taking the backup is next.
 >
 > This is a personal lab project, not production experience. All data is synthetic.
 >
@@ -43,6 +43,7 @@ flowchart LR
 | 3    | [`sql/03_schema.sql`](sql/03_schema.sql)         | `app` schema and three tables owned by `shop_owner`               |
 | 4    | [`sql/04_privileges.sql`](sql/04_privileges.sql) | Least-privilege grants, as in the first project                   |
 | 5    | [`sql/05_load_data.sql`](sql/05_load_data.sql)   | Deterministic test data: 10,000 customers, 100,000 orders, 250,000 items |
+| 6    | [`sql/06_validate_recovery.sql`](sql/06_validate_recovery.sql) | Reference values: row counts, checksums, integrity checks, identity positions |
 
 ## 4. How to Reproduce
 
@@ -52,6 +53,7 @@ flowchart LR
 2. Run [`sql/02_database.sql`](sql/02_database.sql) on its own in the `postgres` database.
 3. Connect to `shop_recovery`, then run [`sql/03_schema.sql`](sql/03_schema.sql) and [`sql/04_privileges.sql`](sql/04_privileges.sql).
 4. Run [`sql/05_load_data.sql`](sql/05_load_data.sql) without its last statement, then run the `VACUUM` statement on its own.
+5. Run [`sql/06_validate_recovery.sql`](sql/06_validate_recovery.sql) as a whole file (F5) in `shop_recovery` and keep the result as the reference values.
 
 **Never commit backup files, role dumps or the `secrets/` folder.** Backups are stored outside the repository.
 

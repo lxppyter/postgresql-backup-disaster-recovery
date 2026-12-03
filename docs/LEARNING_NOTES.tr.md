@@ -10,6 +10,7 @@ Bu notlar projeyi bir derse dönüştürür. Her derste öğrenilecek konular, k
 
 1. [Yedekleme ve kurtarmanın temelleri](#1-yedekleme-ve-kurtarmanın-temelleri)
 2. [Sunucu, veritabanları ve test verisi](#2-sunucu-veritabanları-ve-test-verisi)
+3. [İki veri kopyasının aynı olduğunu kanıtlamak](#3-iki-veri-kopyasının-aynı-olduğunu-kanıtlamak)
 
 ---
 
@@ -74,5 +75,38 @@ Bu notlar projeyi bir derse dönüştürür. Her derste öğrenilecek konular, k
    → Her çalıştırma aynı satırları üretsin, sayılar ve özetler karşılaştırılabilsin diye.
 3. `FOREIGN KEY (order_id) REFERENCES app.orders (id)`, `order_items.order_id` üzerinde indeks oluşturur mu?
    → Hayır. Yalnızca başvurulan primary key'in indeksi vardır.
+
+</details>
+
+---
+
+## 3. İki veri kopyasının aynı olduğunu kanıtlamak
+
+**Dosya:** [`sql/tr/06_validate_recovery.sql`](../sql/tr/06_validate_recovery.sql)
+
+**Ana noktalar**
+
+- "Geri yükleme hatasız bitti" demek verinin doğru olduğunu kanıtlamaz. Yedek anında alınan **referans değerleri**, geri yüklemeden sonra alınan aynı değerlerle karşılaştır.
+- **Satır sayıları** eksik ya da fazla satırı gösterir, ama içeriğin doğru olduğunu göstermez.
+- **Özet (checksum)** (`md5(string_agg(t::text, '|' ORDER BY t.id))`) bütün tabloyu tek bir kısa değere çevirir. Tek bir satırda tek bir karakter değişse özet de değişir.
+- `ORDER BY t.id` şarttır: o olmadan satırlar farklı sırada gelebilir ve aynı veri farklı özet verir.
+- **Bütünlük kontrolleri** (sahipsiz satırlar, yanlış toplamlar) verinin kendisine bakar, çünkü yarıda kalan bir geri yükleme tabloları kısıtları olmadan bırakabilir.
+- **Identity konumları** (`pg_sequences.last_value`) da geri gelmelidir. Sequence daha düşük bir değerden başlarsa sonraki `INSERT` var olan bir id'yi kullanmaya çalışır ve hata verir.
+
+**Püf noktaları**
+
+- ⚠️ `t::text`, `timestamptz` değerini **oturumun saat diliminde** yazar. Test edildi: aynı `customers` tablosu `TimeZone = 'UTC'` ile `a338937201b03ac0d1df7ab5838a361d`, `Europe/Istanbul` ile `ac84a664bc212176de9050ecbaf9ce66` verir. Dosya bu yüzden `SET TimeZone = 'UTC'` ve `SET DateStyle = 'ISO, MDY'` ile başlar.
+- ⚠️ pgAdmin yalnızca **son** komutun sonucunu gösterir. Bu yüzden dosya her şeyi tek bir sonuç tablosunda döndürür.
+- ⚠️ MD5 kazara oluşan farkları bulmak için yeterlidir; bir güvenlik özelliği değildir. Parolaları korumak veya bilerek yapılan değişikliklere karşı kullanma.
+
+<details>
+<summary>Kendini kontrol et</summary>
+
+1. Geri yüklemeden sonra her tablonun satır sayısı doğru, ama bir müşterinin e-posta adresi farklı. Bunu hangisi yakalar: satır sayısı mı, özet mi?
+   → Özet. Satır sayısı aynı kalır.
+2. Doğrulama dosyasını `SET TimeZone` satırı olmadan, bir kez UTC'deki bir oturumdan, bir kez de Europe/Istanbul'daki bir oturumdan çalıştırıyorsun. `orders` özetleri aynı çıkar mı?
+   → Hayır. `created_at` farklı yazılır; veri aynı olsa da metin ve özet değişir.
+3. Dosya neden dört ayrı `SELECT` yerine tek bir sonuç tablosu döndürüyor?
+   → pgAdmin yalnızca son komutun sonucunu gösterir; tek tablo ayrıca ekran görüntüsü almak ve karşılaştırmak için daha kolaydır.
 
 </details>
