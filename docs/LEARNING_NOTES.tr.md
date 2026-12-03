@@ -9,6 +9,7 @@ Bu notlar projeyi bir derse dönüştürür. Her derste öğrenilecek konular, k
 ## İçindekiler
 
 1. [Yedekleme ve kurtarmanın temelleri](#1-yedekleme-ve-kurtarmanın-temelleri)
+2. [Sunucu, veritabanları ve test verisi](#2-sunucu-veritabanları-ve-test-verisi)
 
 ---
 
@@ -41,5 +42,37 @@ Bu notlar projeyi bir derse dönüştürür. Her derste öğrenilecek konular, k
    → Verinin tek kopyasıdır. Silmeler ve bozulmalar da ona yazılır.
 3. `shop_recovery`'yi yepyeni bir sunucuya geri yüklüyorsun. Tablolar geliyor ama `app_user` yok. Neden?
    → Roller sunucu genelindedir ve veritabanı yedeğinin parçası değildir. Ayrı bir globals yedeği gerekir.
+
+</details>
+
+---
+
+## 2. Sunucu, veritabanları ve test verisi
+
+**Dosya:** [`sql/tr/05_load_data.sql`](../sql/tr/05_load_data.sql)
+
+**Ana noktalar**
+
+- Tek bir PostgreSQL sunucusu (**cluster** da denir) birçok veritabanı barındırır. Docker konteyneri tek bir sunucu çalıştırır; `pgdata` volume'u o sunucunun bütün veri klasörünü tutar: her veritabanı ve ortak kataloglar.
+- Hiyerarşi şöyledir: **sunucu → veritabanı → şema → tablo**. **Roller** sunucu seviyesinde, veritabanlarının yanında, ortak katalog `pg_authid` içinde durur. Her veritabanı aynı rolleri görür.
+- Bu yüzden `shop_recovery`, `01_roles.sql` yeniden çalıştırılmadan `shop_owner`'ı kullanabildi.
+- **Deterministik test verisi** (`random()` ve `now()` yok) her çalıştırmada aynı satırları üretir; böylece yeniden kurulumlar arasında sayılar ve özetler karşılaştırılabilir.
+- `generate_series` ve aritmetik (`g % 4`, `1 + g % 10000`), rastgele sayı kullanmadan değerleri eşit dağıtır.
+- Her satırı güncelleyen bir `UPDATE`, satır başına bir ölü satır bırakır. Toplu yüklemeden sonra `VACUUM (ANALYZE)` çalıştır: ölü satırları temizler ve planlayıcının kullandığı istatistikleri yeniler.
+
+**Püf noktaları**
+
+- ⚠️ `VACUUM` bir transaction bloğu içinde çalışamaz. pgAdmin'de tek başına çalıştır.
+- ⚠️ PostgreSQL primary key için indeks oluşturur, foreign key için **oluşturmaz**. `order_items.order_id` üzerinde indeks yok. Her siparişin satırlarına tek tek bakan bir sorgu (correlated subquery) 250.000 satırı 100.000 kez tarar ve takılmış gibi görünür. Toplamları bunun yerine `JOIN` ve `GROUP BY` ile karşılaştır. İndeksler üçüncü projenin konusu.
+
+<details>
+<summary>Kendini kontrol et</summary>
+
+1. `shopdb`'ye bağlıyken bir rol oluşturuyorsun. Onu `shop_recovery`'de yeniden oluşturmadan kullanabilir misin?
+   → Evet. Roller bir veritabanına değil sunucuya aittir.
+2. Yükleme script'i neden `random()` ve `now()` kullanmıyor?
+   → Her çalıştırma aynı satırları üretsin, sayılar ve özetler karşılaştırılabilsin diye.
+3. `FOREIGN KEY (order_id) REFERENCES app.orders (id)`, `order_items.order_id` üzerinde indeks oluşturur mu?
+   → Hayır. Yalnızca başvurulan primary key'in indeksi vardır.
 
 </details>

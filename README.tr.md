@@ -4,7 +4,7 @@
 
 Bir PostgreSQL 18 veritabanını yedeklediğim, kazara veri kaybını canlandırdığım, yedeği geri yüklediğim ve geri gelen verinin yedekle aynı olduğunu SQL ile kanıtladığım uygulamalı bir laboratuvar projesi.
 
-> **Durum:** Devam ediyor. Veritabanı ve tablolar oluşturuldu. Sıradaki adım test verisini yüklemek.
+> **Durum:** Devam ediyor. Veritabanı, tablolar ve test verisi hazır. Sıradaki adım doğrulama sorguları.
 >
 > Bu kişisel bir laboratuvar projesidir, üretim ortamı deneyimi değildir. Tüm veriler yapaydır.
 >
@@ -42,6 +42,7 @@ flowchart LR
 | 2    | [`sql/tr/02_database.sql`](sql/tr/02_database.sql)     | `shop_recovery` veritabanı                                 |
 | 3    | [`sql/tr/03_schema.sql`](sql/tr/03_schema.sql)         | `app` şeması ve sahibi `shop_owner` olan üç tablo          |
 | 4    | [`sql/tr/04_privileges.sql`](sql/tr/04_privileges.sql) | En az yetki, ilk projedeki gibi                            |
+| 5    | [`sql/tr/05_load_data.sql`](sql/tr/05_load_data.sql)   | Deterministik test verisi: 10.000 müşteri, 100.000 sipariş, 250.000 satır |
 
 ## 4. Nasıl Tekrar Kurulur
 
@@ -50,6 +51,7 @@ flowchart LR
 1. [`sql/tr/01_roles.sql`](sql/tr/01_roles.sql) dosyasını, roller henüz yoksa `postgres` veritabanında çalıştır.
 2. [`sql/tr/02_database.sql`](sql/tr/02_database.sql) dosyasını `postgres` veritabanında tek başına çalıştır.
 3. `shop_recovery`'ye bağlan, sonra [`sql/tr/03_schema.sql`](sql/tr/03_schema.sql) ve [`sql/tr/04_privileges.sql`](sql/tr/04_privileges.sql) dosyalarını çalıştır.
+4. [`sql/tr/05_load_data.sql`](sql/tr/05_load_data.sql) dosyasını son komutu hariç çalıştır, sonra `VACUUM` komutunu tek başına çalıştır.
 
 **Yedek dosyalarını, rol yedeklerini veya `secrets/` klasörünü asla commit etme.** Yedekler repo dışında saklanır.
 

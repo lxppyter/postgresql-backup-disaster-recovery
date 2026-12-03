@@ -9,6 +9,7 @@ These notes turn this project into a course. Each lesson lists the topics to lea
 ## Contents
 
 1. [Backup and recovery basics](#1-backup-and-recovery-basics)
+2. [Server, databases and test data](#2-server-databases-and-test-data)
 
 ---
 
@@ -41,5 +42,37 @@ These notes turn this project into a course. Each lesson lists the topics to lea
    → It is the only copy of the data. Deletions and corruption are written to it too.
 3. You restore `shop_recovery` on a brand-new server. The tables come back, but `app_user` does not exist. Why?
    → Roles are server-wide and are not part of a database backup. They need a separate globals backup.
+
+</details>
+
+---
+
+## 2. Server, databases and test data
+
+**File:** [`sql/05_load_data.sql`](../sql/05_load_data.sql)
+
+**Key points**
+
+- One PostgreSQL server (also called a **cluster**) holds many databases. The Docker container runs one server; the `pgdata` volume holds that server's whole data directory: every database plus the shared catalogs.
+- The hierarchy is: **server → database → schema → table**. **Roles** sit at server level, next to the databases, in the shared catalog `pg_authid`. Every database sees the same roles.
+- That is why `shop_recovery` could use `shop_owner` without running `01_roles.sql` again.
+- **Deterministic test data** (no `random()`, no `now()`) gives the same rows on every run, so counts and checksums can be compared between rebuilds.
+- `generate_series` plus arithmetic (`g % 4`, `1 + g % 10000`) spreads values evenly without random numbers.
+- An `UPDATE` of every row leaves one dead tuple per row. Run `VACUUM (ANALYZE)` after a bulk load: it removes the dead tuples and refreshes the statistics the planner uses.
+
+**Pitfalls**
+
+- ⚠️ `VACUUM` cannot run inside a transaction block. In pgAdmin, run it on its own.
+- ⚠️ PostgreSQL creates an index for a primary key, but **not** for a foreign key. `order_items.order_id` has no index. A query that looks up items per order one by one (a correlated subquery) scans 250,000 rows 100,000 times and seems to hang. Compare totals with a `JOIN` and `GROUP BY` instead. Indexing is the topic of the third project.
+
+<details>
+<summary>Check yourself</summary>
+
+1. You create a role while connected to `shopdb`. Can you use it in `shop_recovery` without creating it again?
+   → Yes. Roles belong to the server, not to a database.
+2. Why does the load script avoid `random()` and `now()`?
+   → So every run produces the same rows, and counts and checksums can be compared.
+3. Does `FOREIGN KEY (order_id) REFERENCES app.orders (id)` create an index on `order_items.order_id`?
+   → No. Only the referenced primary key has an index.
 
 </details>

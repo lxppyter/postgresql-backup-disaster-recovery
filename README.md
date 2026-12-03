@@ -4,7 +4,7 @@
 
 A hands-on lab project in which I back up a PostgreSQL 18 database, simulate accidental data loss, restore the backup and prove with SQL that the restored data matches the backup.
 
-> **Status:** In progress. The database and tables are created. Loading test data is next.
+> **Status:** In progress. The database, tables and test data are ready. Validation queries are next.
 >
 > This is a personal lab project, not production experience. All data is synthetic.
 >
@@ -42,6 +42,7 @@ flowchart LR
 | 2    | [`sql/02_database.sql`](sql/02_database.sql)     | `shop_recovery` database                                          |
 | 3    | [`sql/03_schema.sql`](sql/03_schema.sql)         | `app` schema and three tables owned by `shop_owner`               |
 | 4    | [`sql/04_privileges.sql`](sql/04_privileges.sql) | Least-privilege grants, as in the first project                   |
+| 5    | [`sql/05_load_data.sql`](sql/05_load_data.sql)   | Deterministic test data: 10,000 customers, 100,000 orders, 250,000 items |
 
 ## 4. How to Reproduce
 
@@ -50,6 +51,7 @@ flowchart LR
 1. Run [`sql/01_roles.sql`](sql/01_roles.sql) in the `postgres` database only if the roles do not exist yet.
 2. Run [`sql/02_database.sql`](sql/02_database.sql) on its own in the `postgres` database.
 3. Connect to `shop_recovery`, then run [`sql/03_schema.sql`](sql/03_schema.sql) and [`sql/04_privileges.sql`](sql/04_privileges.sql).
+4. Run [`sql/05_load_data.sql`](sql/05_load_data.sql) without its last statement, then run the `VACUUM` statement on its own.
 
 **Never commit backup files, role dumps or the `secrets/` folder.** Backups are stored outside the repository.
 
