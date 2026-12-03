@@ -13,6 +13,8 @@ Bu notlar projeyi bir derse dönüştürür. Her derste öğrenilecek konular, k
 3. [İki veri kopyasının aynı olduğunu kanıtlamak](#3-iki-veri-kopyasının-aynı-olduğunu-kanıtlamak)
 4. [Mantıksal yedek almak](#4-mantıksal-yedek-almak)
 5. [Rolleri yedeklemek (globals)](#5-rolleri-yedeklemek-globals)
+6. [Veri kaybı ve RPO](#6-veri-kaybı-ve-rpo)
+7. [Geri yüklemek ve doğrulamak](#7-geri-yüklemek-ve-doğrulamak)
 
 ---
 
@@ -177,5 +179,69 @@ Bu notlar projeyi bir derse dönüştürür. Her derste öğrenilecek konular, k
    → Herkes hash'e karşı çevrimdışı ve sınırsız parola deneyebilir; zayıf parolalar bulunur. Dosya ayrıca bütün rol adlarını gösterir.
 3. Yepyeni bir sunucuda önce `shop_recovery` yedeğini, sonra globals dosyasını geri yüklüyorsun. Ne ters gider?
    → Sahiplik ve yetki komutları hata verir, çünkü geri yükleme sırasında roller henüz yoktur.
+
+</details>
+
+---
+
+## 6. Veri kaybı ve RPO
+
+**Dosyalar:** [`sql/tr/07_changes_after_backup.sql`](../sql/tr/07_changes_after_backup.sql), [`sql/tr/08_simulate_data_loss.sql`](../sql/tr/08_simulate_data_loss.sql) · **Sonuçlar:** [`evidence/recovery-results.tr.md`](../evidence/recovery-results.tr.md)
+
+**Ana noktalar**
+
+- Veri kaybının en sık sebebi bozuk bir disk değil, **bir insandır**: `WHERE`'i olmayan bir `DELETE` veya `UPDATE`, yanlış veritabanında çalıştırılan bir script, silinen bir tablo.
+- Otomatik commit açıkken bir komut biter bitmez kalıcı olur. PostgreSQL'de "geri al" yoktur; veriyi yalnızca bir yedek (veya PITR) geri getirir.
+- Yedek başladıktan **sonra** yazılan her şey yedekte yoktur. Geri yüklemenin kaybettiği veri budur; bunu ölçmek gerçek **RPO**'yu verir: zaman olarak (yedeğin başlangıcı → olay) ve satır olarak (burada 500 sipariş ve 1.000 satır).
+- Yedek anındaki id konumlarını kaydet. Olaydan sonra daha yüksek id'ye sahip satırlar tam olarak kaybolacak satırlardır.
+
+**Püf noktaları**
+
+- ⚠️ Yıkıcı script'lere bir koruma koy: `IF current_database() <> 'beklenen' THEN RAISE EXCEPTION ...`. İki veritabanında aynı isimli tablolar olabilir.
+- ⚠️ Üretimde elle yapılan değişikliklerde: `BEGIN;` → değişikliği çalıştır → bildirilen satır sayısını kontrol et → doğruysa `COMMIT;`, değilse `ROLLBACK;`.
+- ⚠️ `now()` **transaction'ın başlangıç zamanını** döndürür; bu yüzden tek bir transaction'da eklenen her satır aynı zamanı alır. `clock_timestamp()` gerçek anlık zamanı döndürür.
+- ⚠️ Bütünlük kontrolleri boşaltılmış bir tabloyu yakalamaz: satır yoksa bozuk satır da yoktur. Satır sayıları ve özetler yakalar.
+
+<details>
+<summary>Kendini kontrol et</summary>
+
+1. `DELETE FROM app.order_items;` komutundan sonra "orphan order_items (no matching order)" kontrolü kaç satır gösterir?
+   → 0. Sahipsiz kalabilecek bir satır kalmadı.
+2. 500 sipariş tek bir transaction'da `created_at DEFAULT now()` ile ekleniyor. Kaç farklı `created_at` değeri olur?
+   → Bir. `now()` bütün transaction boyunca sabittir.
+3. Yedek 18:41:54'te başladı, olay 19:58:20'de oldu. Yedeğin kapsamadığı süre ne kadar?
+   → 1 sa 16 dk 26 sn.
+
+</details>
+
+---
+
+## 7. Geri yüklemek ve doğrulamak
+
+**Dosyalar:** [`sql/tr/09_after_restore_checks.sql`](../sql/tr/09_after_restore_checks.sql), [`sql/tr/10_fix_database_privileges.sql`](../sql/tr/10_fix_database_privileges.sql), [`sql/tr/06_validate_recovery.sql`](../sql/tr/06_validate_recovery.sql) · **Sonuçlar:** [`evidence/recovery-results.tr.md`](../evidence/recovery-results.tr.md)
+
+**Ana noktalar**
+
+- Önce **yeni bir veritabanına** geri yükle ve hasarlı olana dokunma: içinde yedekte olmayan veri hâlâ bulunabilir (burada 500 sipariş).
+- Geri yüklemeden sonra şu sırayla: istatistikleri yenile (`ANALYZE`), veritabanı yetkilerini kontrol et, sonra her referans değeri karşılaştır. Kurtarma ancak o zaman biter ve RTO saati ancak o zaman durur.
+- Sequence'ler **yedek anındaki konumlarına** döner. Sonraki ekleme, yedekten sonra zaten verilmiş (belki müşterilere gönderilmiş) id'leri yeniden kullanır. Onları kaybolan aralığın ötesine taşı, örneğin `SELECT setval('app.orders_id_seq', 100500);`.
+- Kaybolan satırları orijinal id'leriyle `GENERATED ALWAYS` bir identity sütununa geri kopyalamak için eklemede `OVERRIDING SYSTEM VALUE` gerekir; sonra sequence `setval` ile ilerletilir.
+- Geri yüklemenin kendisi genellikle RTO'nun en kısa parçasıdır. Burada 28 dk 22 sn'nin 0,69 sn'si; geri kalanı insanlar ve süreçti.
+
+**Püf noktaları**
+
+- ⚠️ `CREATE DATABASE` ile oluşturulan veritabanı varsayılan yetkilere sahiptir (`datacl` `NULL`): **PUBLIC bağlanabilir**. `--create` olmadan yapılan geri yükleme tabloları doldurur ama veritabanının kendi `REVOKE`/`GRANT`'lerini geri getirmez. `pg_database.datacl` değerini orijinalle karşılaştır ve düzelt.
+- ⚠️ `pg_dump` varsayılan olarak planlayıcı istatistiklerini içermez. `ANALYZE` çalışana kadar sorgu planları kaba tahminlere dayanır.
+- ⚠️ "Geri yükleme hatasız bitti" kurtarmanın sonu değildir. Referans değerlerle yapılan doğrulama sonudur.
+
+<details>
+<summary>Kendini kontrol et</summary>
+
+1. `app_rw` ya da `app_ro` üyesi olmayan bir rol, yetki düzeltmesinden önce geri yüklenen veritabanına bağlanmaya çalışıyor. Girebilir mi?
+   → Evet. `datacl` `NULL` olduğu için PUBLIC'in `CONNECT` yetkisi var.
+2. Geri yüklemeden sonra `last id: orders_id_seq` ne gösterir ve bir sonraki yeni siparişin id'si ne olur?
+   → 100000; bir sonraki sipariş 100001 alır: kaybolan bir siparişe zaten ait olan bir id.
+3. 100.001–100.500 numaralı siparişleri hasarlı veritabanından geri yüklenene kopyalıyorsun. Neyi kurtarırsın, ne hâlâ kayıptır?
+   → Kurtarılan: 500 sipariş kaydı (müşteri, durum, tutar, zaman). Kayıp: iki veritabanında da olmayan 1.000 ürün satırı.
 
 </details>

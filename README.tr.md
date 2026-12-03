@@ -4,7 +4,7 @@
 
 Bir PostgreSQL 18 veritabanını yedeklediğim, kazara veri kaybını canlandırdığım, yedeği geri yüklediğim ve geri gelen verinin yedekle aynı olduğunu SQL ile kanıtladığım uygulamalı bir laboratuvar projesi.
 
-> **Durum:** Devam ediyor. İlk yedek alındı ve ölçüldü ([sonuçlar](evidence/recovery-results.tr.md)). Roller de yedeklendi. Sıradaki adım veri kaybını canlandırmak.
+> **Durum:** Devam ediyor. Yedek, veri kaybı, geri yükleme ve doğrulama tamam: 12 referans değerin hepsi tutuyor, 500 sipariş kayboldu (RPO) ve kurtarma 28 dk 22 sn sürdü (RTO). Ayrıntılar [sonuçlar](evidence/recovery-results.tr.md) dosyasında. Sıradaki adım yedekleme politikası ve kurtarma runbook'u.
 >
 > Bu kişisel bir laboratuvar projesidir, üretim ortamı deneyimi değildir. Tüm veriler yapaydır.
 >
@@ -46,6 +46,8 @@ flowchart LR
 | 6    | [`sql/tr/06_validate_recovery.sql`](sql/tr/06_validate_recovery.sql) | Referans değerler: satır sayıları, özetler, bütünlük kontrolleri, identity konumları |
 | 7    | [`sql/tr/07_changes_after_backup.sql`](sql/tr/07_changes_after_backup.sql) | Yedekten sonra yazılan 500 sipariş: geri yüklemenin kaybedeceği veri |
 | 8    | [`sql/tr/08_simulate_data_loss.sql`](sql/tr/08_simulate_data_loss.sql) | Kaza: `WHERE`'i olmayan bir `DELETE`; yalnızca `shop_recovery`'de çalışacak şekilde korumalı |
+| 9    | [`sql/tr/09_after_restore_checks.sql`](sql/tr/09_after_restore_checks.sql) | Geri yüklemeden sonra: istatistikleri yenile, veritabanı yetkilerini orijinalle karşılaştır |
+| 10   | [`sql/tr/10_fix_database_privileges.sql`](sql/tr/10_fix_database_privileges.sql) | Yeni bir veritabanına yapılan geri yüklemenin getirmediği veritabanı yetkilerini geri ver |
 
 ## 4. Nasıl Tekrar Kurulur
 
@@ -60,6 +62,9 @@ flowchart LR
 7. **Sunucuya** sağ tıkla → **Backup Globals...** ve rol dosyasını yedeğin yanına, repo dışına kaydet. Parola hash'leri içerir: asla commit etme ve içeriğini gösterme.
 8. Yedekten sonra yapılan işi canlandırmak için [`sql/tr/07_changes_after_backup.sql`](sql/tr/07_changes_after_backup.sql) dosyasını bir kez (F5) çalıştır.
 9. [`sql/tr/08_simulate_data_loss.sql`](sql/tr/08_simulate_data_loss.sql) dosyasını `shop_recovery`'de bir kez (F5) çalıştır ve `incident_time` değerini not et.
+10. `postgres` veritabanında `CREATE DATABASE shop_recovery_restored;` komutunu tek başına çalıştır. Yeni veritabanına sağ tıkla → **Restore...**, yedek dosyasını seç ve süreyi not et.
+11. `shop_recovery_restored`'da [`sql/tr/09_after_restore_checks.sql`](sql/tr/09_after_restore_checks.sql) dosyasını, sonra [`sql/tr/10_fix_database_privileges.sql`](sql/tr/10_fix_database_privileges.sql) dosyasını, sonra kontrolü tekrar çalıştır.
+12. `shop_recovery_restored`'da [`sql/tr/06_validate_recovery.sql`](sql/tr/06_validate_recovery.sql) dosyasını çalıştır ve her değeri referans değerlerle karşılaştır.
 
 **Yedek dosyalarını, rol yedeklerini veya `secrets/` klasörünü asla commit etme.** Yedekler repo dışında saklanır.
 

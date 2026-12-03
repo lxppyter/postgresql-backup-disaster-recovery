@@ -13,6 +13,8 @@ These notes turn this project into a course. Each lesson lists the topics to lea
 3. [Proving that two copies of data are the same](#3-proving-that-two-copies-of-data-are-the-same)
 4. [Taking a logical backup](#4-taking-a-logical-backup)
 5. [Backing up roles (globals)](#5-backing-up-roles-globals)
+6. [Data loss and RPO](#6-data-loss-and-rpo)
+7. [Restoring and verifying](#7-restoring-and-verifying)
 
 ---
 
@@ -177,5 +179,69 @@ These notes turn this project into a course. Each lesson lists the topics to lea
    → Anyone can guess passwords against the hash offline, without limits; weak passwords are found. It also reveals all role names.
 3. On a brand-new server you restore the `shop_recovery` backup first and the globals file second. What goes wrong?
    → The owner and grant statements fail, because the roles do not exist yet during the restore.
+
+</details>
+
+---
+
+## 6. Data loss and RPO
+
+**Files:** [`sql/07_changes_after_backup.sql`](../sql/07_changes_after_backup.sql), [`sql/08_simulate_data_loss.sql`](../sql/08_simulate_data_loss.sql) · **Results:** [`evidence/recovery-results.md`](../evidence/recovery-results.md)
+
+**Key points**
+
+- The most common cause of data loss is a **person**, not a broken disk: a `DELETE` or `UPDATE` without `WHERE`, a script run in the wrong database, a dropped table.
+- With autocommit on, a statement is permanent as soon as it finishes. PostgreSQL has no "undo"; only a backup (or PITR) brings the data back.
+- Everything written **after** the backup started is not in it. That is the data a restore loses, and measuring it gives the real **RPO**: as time (backup start → incident) and as rows (here 500 orders and 1,000 items).
+- Record the id positions at backup time. Rows with a higher id after the incident are exactly the rows that will be lost.
+
+**Pitfalls**
+
+- ⚠️ Put a guard into destructive scripts: `IF current_database() <> 'expected' THEN RAISE EXCEPTION ...`. Two databases can have tables with the same names.
+- ⚠️ For manual changes in production: `BEGIN;` → run the change → check the reported row count → `COMMIT;` only if it is right, otherwise `ROLLBACK;`.
+- ⚠️ `now()` returns the **start time of the transaction**, so every row inserted in one transaction gets the same time. `clock_timestamp()` returns the real current time.
+- ⚠️ Integrity checks do not catch an emptied table: no rows means no broken rows. Row counts and checksums do.
+
+<details>
+<summary>Check yourself</summary>
+
+1. After `DELETE FROM app.order_items;` the check "orphan order_items (no matching order)" shows how many rows?
+   → 0. There are no items left that could be orphans.
+2. 500 orders are inserted in one transaction with `created_at DEFAULT now()`. How many different `created_at` values do you get?
+   → One. `now()` is fixed for the whole transaction.
+3. The backup started at 18:41:54, the incident happened at 19:58:20. How much time is not covered by the backup?
+   → 1 h 16 min 26 s.
+
+</details>
+
+---
+
+## 7. Restoring and verifying
+
+**Files:** [`sql/09_after_restore_checks.sql`](../sql/09_after_restore_checks.sql), [`sql/10_fix_database_privileges.sql`](../sql/10_fix_database_privileges.sql), [`sql/06_validate_recovery.sql`](../sql/06_validate_recovery.sql) · **Results:** [`evidence/recovery-results.md`](../evidence/recovery-results.md)
+
+**Key points**
+
+- Restore into a **new database** first and leave the damaged one alone: it may still hold data that is not in the backup (here, the 500 orders).
+- After the restore, in this order: refresh statistics (`ANALYZE`), check database privileges, then compare every reference value. Only then is the recovery finished, and only then does the RTO clock stop.
+- Sequences come back at their **backup-time position**. The next insert reuses ids that were already handed out after the backup (and maybe sent to customers). Move them past the lost range, for example `SELECT setval('app.orders_id_seq', 100500);`.
+- To copy lost rows back with their original ids into a `GENERATED ALWAYS` identity column, the insert needs `OVERRIDING SYSTEM VALUE`; afterwards, move the sequence with `setval`.
+- The restore itself is usually the shortest part of the RTO. Here it took 0.69 s of 28 min 22 s; the rest was people and process.
+
+**Pitfalls**
+
+- ⚠️ A database created by `CREATE DATABASE` has default privileges (`datacl` is `NULL`): **PUBLIC can connect**. A restore without `--create` fills the tables but does not restore the database's own `REVOKE`/`GRANT`. Compare `pg_database.datacl` with the original and fix it.
+- ⚠️ `pg_dump` does not include planner statistics by default. Until `ANALYZE` runs, query plans are based on rough guesses.
+- ⚠️ "The restore finished without errors" is not the end of a recovery. The validation against reference values is.
+
+<details>
+<summary>Check yourself</summary>
+
+1. A role that is not a member of `app_rw` or `app_ro` tries to connect to the restored database before the privilege fix. Does it get in?
+   → Yes. `datacl` is `NULL`, so PUBLIC has `CONNECT`.
+2. After the restore, what does `last id: orders_id_seq` show, and what will the next new order's id be?
+   → 100000, and the next order gets 100001: an id that already belonged to a lost order.
+3. You copy orders 100,001–100,500 from the damaged database into the restored one. What do you recover, and what is still lost?
+   → Recovered: the 500 order rows (customer, status, total, time). Lost: their 1,000 items, which are in neither database.
 
 </details>
