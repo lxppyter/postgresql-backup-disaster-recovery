@@ -12,6 +12,7 @@ Bu notlar projeyi bir derse dönüştürür. Her derste öğrenilecek konular, k
 2. [Sunucu, veritabanları ve test verisi](#2-sunucu-veritabanları-ve-test-verisi)
 3. [İki veri kopyasının aynı olduğunu kanıtlamak](#3-iki-veri-kopyasının-aynı-olduğunu-kanıtlamak)
 4. [Mantıksal yedek almak](#4-mantıksal-yedek-almak)
+5. [Rolleri yedeklemek (globals)](#5-rolleri-yedeklemek-globals)
 
 ---
 
@@ -145,5 +146,36 @@ Bu notlar projeyi bir derse dönüştürür. Her derste öğrenilecek konular, k
    → Hayır. Anlık görüntü alındıktan sonra yazıldı.
 3. Dün geceki yedekten yalnızca `app.customers` tablosunu geri yüklemen gerekiyor. Plain mi Custom mı: hangi format bunu doğrudan yapmanı sağlar?
    → Custom. `pg_restore` tek bir tablo seçebilir; Plain dosyanın elle düzenlenmesi gerekir.
+
+</details>
+
+---
+
+## 5. Rolleri yedeklemek (globals)
+
+**Sonuçlar:** [`evidence/recovery-results.tr.md`](../evidence/recovery-results.tr.md)
+
+**Ana noktalar**
+
+- *Globals*, tek bir veritabanına değil bütün sunucuya ait nesnelerdir: **roller**, rol üyelikleri, rol ayarları ve tablespace'ler. pgAdmin'deki *Backup Globals...*, `pg_dumpall --globals-only` komutunu çalıştırır.
+- Yeni bir sunucuda tam kurtarma şu sırayla yapılır: **1. globals, 2. veritabanı.** Roller henüz yoksa geri yükleme sahipleri ve yetkileri ayarlayamaz ve hata verir.
+- Parolalar açık metin olarak değil, **SCRAM-SHA-256 hash** olarak saklanır. Hash'ten parola geri elde edilemez.
+- Dosya yine de hassastır. Hash'i ele geçiren kişi **çevrimdışı tahmin** yapabilir: kendi bilgisayarında milyonlarca parola dener ve her sonucu hash ile karşılaştırır. Giriş kaydı, hesap kilitleme veya süre sınırı yoktur. Salt ve 4.096 tekrar bunu yavaşlatır, ama zayıf bir parola yine bulunur. Dosya ayrıca bütün rol adlarını listeler; bu da saldırgana bir harita verir.
+
+**Püf noktaları**
+
+- ⚠️ Globals dosyasını asla commit etme, hiçbir yere yapıştırma ve içeriğini ekran görüntüsünde gösterme. Bir parola dosyası gibi davran.
+- ⚠️ Veritabanı seviyesindeki yetkiler (`GRANT CONNECT ON DATABASE`) globals dosyasında **yoktur**. Veritabanına aittirler ve yalnızca veritabanı özellikleriyle birlikte geri yüklenirse geri gelirler. r8 adımı eksik olduklarında ne olduğunu gösterir.
+- ⚠️ Dosyanın paylaşılması gerekiyorsa (örneğin bir test sunucusunu yeniden kurmak için) `pg_dumpall --globals-only --no-role-passwords` rolleri parolasız yazar; parolalar sonra elle yeniden belirlenir.
+
+<details>
+<summary>Kendini kontrol et</summary>
+
+1. Globals dosyasında `app_user` için `SCRAM-SHA-256$4096:...` yazıyor. Parola açık metin olarak mı var, hash olarak mı?
+   → Hash olarak.
+2. Bu dosya neden yine de GitHub'a konmamalı?
+   → Herkes hash'e karşı çevrimdışı ve sınırsız parola deneyebilir; zayıf parolalar bulunur. Dosya ayrıca bütün rol adlarını gösterir.
+3. Yepyeni bir sunucuda önce `shop_recovery` yedeğini, sonra globals dosyasını geri yüklüyorsun. Ne ters gider?
+   → Sahiplik ve yetki komutları hata verir, çünkü geri yükleme sırasında roller henüz yoktur.
 
 </details>

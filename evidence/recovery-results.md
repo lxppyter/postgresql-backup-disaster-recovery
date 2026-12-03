@@ -35,12 +35,37 @@ Screenshots: [`04_backup_settings.png`](04_backup_settings.png), [`04_backup_com
 
 The backup is about 20 times smaller than the database: indexes are stored only as definitions and rebuilt during restore, free space in table pages is not copied, and the repetitive test data compresses well.
 
-## 3. Still to measure
+## 3. Roles backup (globals)
+
+Screenshot: [`05_globals_completed.png`](05_globals_completed.png)
+
+| Item | Value |
+| ---- | ----- |
+| Tool | pgAdmin 4 *Backup Globals...* (`pg_dumpall --globals-only`) |
+| Content | Roles, role memberships and role settings of the whole server; passwords as SCRAM-SHA-256 hashes |
+| Stored | Outside the repository, next to the database backup |
+
+The file is not committed and its content is not shown in any screenshot, because it contains the password hashes of every role, including `postgres`.
+
+## 4. Changes after the backup
+
+Written with [`sql/07_changes_after_backup.sql`](../sql/07_changes_after_backup.sql). Screenshot: [`06_changes_after_backup.png`](06_changes_after_backup.png)
+
+| Item | Value |
+| ---- | ----- |
+| New orders | 500 (ids 100,001 – 100,500) |
+| New order items | 1,000 |
+| Revenue of the new orders | 350,000.00 |
+| Written at | 2026-12-03 16:16:55 UTC (19:16:55 local time), about 35 minutes after the backup started |
+
+All 500 orders have the same `created_at`, because `now()` returns the start time of the transaction, and the whole insert ran in one transaction.
+
+These rows are **not** in the backup. A restore from it will lose them: this is the data loss the RPO describes.
+
+## 5. Still to measure
 
 | Item | Step |
 | ---- | ---- |
-| Roles (globals) backup | r5 |
-| Rows added after the backup | r6 |
 | Controlled data loss | r7 |
 | Restore duration | r8 |
 | Comparison with the reference values | r9 |

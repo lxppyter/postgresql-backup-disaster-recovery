@@ -35,12 +35,37 @@ Ekran görüntüleri: [`04_backup_settings.png`](04_backup_settings.png), [`04_b
 
 Yedek, veritabanından yaklaşık 20 kat küçük: indeksler yalnızca tanım olarak saklanır ve geri yüklemede yeniden kurulur, tablo sayfalarındaki boş alan kopyalanmaz ve tekrarlı test verisi iyi sıkışır.
 
-## 3. Henüz ölçülecekler
+## 3. Rol yedeği (globals)
+
+Ekran görüntüsü: [`05_globals_completed.png`](05_globals_completed.png)
+
+| Öğe | Değer |
+| --- | ----- |
+| Araç | pgAdmin 4 *Backup Globals...* (`pg_dumpall --globals-only`) |
+| İçerik | Bütün sunucunun rolleri, rol üyelikleri ve rol ayarları; parolalar SCRAM-SHA-256 hash olarak |
+| Saklama yeri | Repo dışında, veritabanı yedeğinin yanında |
+
+Dosya commit edilmez ve içeriği hiçbir ekran görüntüsünde gösterilmez, çünkü `postgres` dahil her rolün parola hash'ini içerir.
+
+## 4. Yedekten sonraki değişiklikler
+
+[`sql/tr/07_changes_after_backup.sql`](../sql/tr/07_changes_after_backup.sql) ile yazıldı. Ekran görüntüsü: [`06_changes_after_backup.png`](06_changes_after_backup.png)
+
+| Öğe | Değer |
+| --- | ----- |
+| Yeni siparişler | 500 (id 100.001 – 100.500) |
+| Yeni sipariş satırları | 1.000 |
+| Yeni siparişlerin tutarı | 350.000,00 |
+| Yazılma zamanı | 2026-12-03 16:16:55 UTC (yerel saatle 19:16:55), yedeğin başlamasından yaklaşık 35 dakika sonra |
+
+500 siparişin hepsinin `created_at` değeri aynı, çünkü `now()` transaction'ın başlangıç zamanını döndürür ve eklemenin tamamı tek bir transaction'da çalıştı.
+
+Bu satırlar yedekte **yok**. O yedekten yapılan geri yükleme onları kaybeder: RPO'nun anlattığı veri kaybı budur.
+
+## 5. Henüz ölçülecekler
 
 | Öğe | Adım |
 | --- | ---- |
-| Rol (globals) yedeği | r5 |
-| Yedekten sonra eklenen satırlar | r6 |
 | Kontrollü veri kaybı | r7 |
 | Geri yükleme süresi | r8 |
 | Referans değerlerle karşılaştırma | r9 |

@@ -12,6 +12,7 @@ These notes turn this project into a course. Each lesson lists the topics to lea
 2. [Server, databases and test data](#2-server-databases-and-test-data)
 3. [Proving that two copies of data are the same](#3-proving-that-two-copies-of-data-are-the-same)
 4. [Taking a logical backup](#4-taking-a-logical-backup)
+5. [Backing up roles (globals)](#5-backing-up-roles-globals)
 
 ---
 
@@ -145,5 +146,36 @@ These notes turn this project into a course. Each lesson lists the topics to lea
    → No. It was written after the snapshot was taken.
 3. You need to restore only `app.customers` from last night's backup. Plain or Custom: which format lets you do this directly?
    → Custom. `pg_restore` can select a single table; a Plain file has to be edited by hand.
+
+</details>
+
+---
+
+## 5. Backing up roles (globals)
+
+**Results:** [`evidence/recovery-results.md`](../evidence/recovery-results.md)
+
+**Key points**
+
+- *Globals* are the objects that belong to the whole server, not to one database: **roles**, role memberships, role settings and tablespaces. pgAdmin's *Backup Globals...* runs `pg_dumpall --globals-only`.
+- A full recovery on a new server goes in this order: **1. globals, 2. database.** If the roles do not exist yet, the restore cannot set owners or grants and reports errors.
+- Passwords are stored as **SCRAM-SHA-256 hashes**, not as plain text. A hash cannot be turned back into the password.
+- The file is still sensitive. Whoever has a hash can **guess offline**: try millions of passwords on their own computer and compare each result with the hash. There is no login log, no lockout and no time limit. The salt and the 4,096 iterations slow this down, but a weak password still falls. The file also lists every role name, which is a map for an attacker.
+
+**Pitfalls**
+
+- ⚠️ Never commit the globals file, never paste it anywhere and never show its content in a screenshot. Treat it like a password file.
+- ⚠️ Database-level grants (`GRANT CONNECT ON DATABASE`) are **not** in the globals file. They belong to the database and only come back if the database itself is restored with its properties. Step r8 shows what happens when they are missing.
+- ⚠️ If the file must be shared (for example, to rebuild a test server), `pg_dumpall --globals-only --no-role-passwords` writes the roles without any password; passwords are then set again by hand.
+
+<details>
+<summary>Check yourself</summary>
+
+1. The globals file shows `SCRAM-SHA-256$4096:...` for `app_user`. Is the password in it as plain text or as a hash?
+   → A hash.
+2. Why should that file still stay out of GitHub?
+   → Anyone can guess passwords against the hash offline, without limits; weak passwords are found. It also reveals all role names.
+3. On a brand-new server you restore the `shop_recovery` backup first and the globals file second. What goes wrong?
+   → The owner and grant statements fail, because the roles do not exist yet during the restore.
 
 </details>

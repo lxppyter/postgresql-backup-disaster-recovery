@@ -4,7 +4,7 @@
 
 A hands-on lab project in which I back up a PostgreSQL 18 database, simulate accidental data loss, restore the backup and prove with SQL that the restored data matches the backup.
 
-> **Status:** In progress. The first backup is taken and measured ([results](evidence/recovery-results.md)). Backing up the roles is next.
+> **Status:** In progress. The first backup is taken and measured ([results](evidence/recovery-results.md)). Roles are backed up too. Simulating data loss is next.
 >
 > This is a personal lab project, not production experience. All data is synthetic.
 >
@@ -44,6 +44,8 @@ flowchart LR
 | 4    | [`sql/04_privileges.sql`](sql/04_privileges.sql) | Least-privilege grants, as in the first project                   |
 | 5    | [`sql/05_load_data.sql`](sql/05_load_data.sql)   | Deterministic test data: 10,000 customers, 100,000 orders, 250,000 items |
 | 6    | [`sql/06_validate_recovery.sql`](sql/06_validate_recovery.sql) | Reference values: row counts, checksums, integrity checks, identity positions |
+| 7    | [`sql/07_changes_after_backup.sql`](sql/07_changes_after_backup.sql) | 500 orders written after the backup: the data a restore will lose |
+| 8    | [`sql/08_simulate_data_loss.sql`](sql/08_simulate_data_loss.sql) | The accident: a `DELETE` without `WHERE`, guarded so it runs only in `shop_recovery` |
 
 ## 4. How to Reproduce
 
@@ -55,6 +57,9 @@ flowchart LR
 4. Run [`sql/05_load_data.sql`](sql/05_load_data.sql) without its last statement, then run the `VACUUM` statement on its own.
 5. Run [`sql/06_validate_recovery.sql`](sql/06_validate_recovery.sql) as a whole file (F5) in `shop_recovery` and keep the result as the reference values.
 6. In pgAdmin, right-click `shop_recovery` → **Backup...**, choose the **Custom** format and save the file **outside** the repository. Record the start time, duration and file size.
+7. Right-click the **server** → **Backup Globals...** and save the roles file next to the backup, outside the repository. It contains password hashes: never commit it or show its content.
+8. Run [`sql/07_changes_after_backup.sql`](sql/07_changes_after_backup.sql) once (F5) to simulate work done after the backup.
+9. Run [`sql/08_simulate_data_loss.sql`](sql/08_simulate_data_loss.sql) once (F5) in `shop_recovery` and record `incident_time`.
 
 **Never commit backup files, role dumps or the `secrets/` folder.** Backups are stored outside the repository.
 

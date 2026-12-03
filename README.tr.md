@@ -4,7 +4,7 @@
 
 Bir PostgreSQL 18 veritabanını yedeklediğim, kazara veri kaybını canlandırdığım, yedeği geri yüklediğim ve geri gelen verinin yedekle aynı olduğunu SQL ile kanıtladığım uygulamalı bir laboratuvar projesi.
 
-> **Durum:** Devam ediyor. İlk yedek alındı ve ölçüldü ([sonuçlar](evidence/recovery-results.tr.md)). Sıradaki adım rolleri yedeklemek.
+> **Durum:** Devam ediyor. İlk yedek alındı ve ölçüldü ([sonuçlar](evidence/recovery-results.tr.md)). Roller de yedeklendi. Sıradaki adım veri kaybını canlandırmak.
 >
 > Bu kişisel bir laboratuvar projesidir, üretim ortamı deneyimi değildir. Tüm veriler yapaydır.
 >
@@ -44,6 +44,8 @@ flowchart LR
 | 4    | [`sql/tr/04_privileges.sql`](sql/tr/04_privileges.sql) | En az yetki, ilk projedeki gibi                            |
 | 5    | [`sql/tr/05_load_data.sql`](sql/tr/05_load_data.sql)   | Deterministik test verisi: 10.000 müşteri, 100.000 sipariş, 250.000 satır |
 | 6    | [`sql/tr/06_validate_recovery.sql`](sql/tr/06_validate_recovery.sql) | Referans değerler: satır sayıları, özetler, bütünlük kontrolleri, identity konumları |
+| 7    | [`sql/tr/07_changes_after_backup.sql`](sql/tr/07_changes_after_backup.sql) | Yedekten sonra yazılan 500 sipariş: geri yüklemenin kaybedeceği veri |
+| 8    | [`sql/tr/08_simulate_data_loss.sql`](sql/tr/08_simulate_data_loss.sql) | Kaza: `WHERE`'i olmayan bir `DELETE`; yalnızca `shop_recovery`'de çalışacak şekilde korumalı |
 
 ## 4. Nasıl Tekrar Kurulur
 
@@ -55,6 +57,9 @@ flowchart LR
 4. [`sql/tr/05_load_data.sql`](sql/tr/05_load_data.sql) dosyasını son komutu hariç çalıştır, sonra `VACUUM` komutunu tek başına çalıştır.
 5. [`sql/tr/06_validate_recovery.sql`](sql/tr/06_validate_recovery.sql) dosyasının tamamını (F5) `shop_recovery`'de çalıştır ve sonucu referans değer olarak sakla.
 6. pgAdmin'de `shop_recovery`'ye sağ tıkla → **Backup...**, **Custom** formatını seç ve dosyayı repo **dışına** kaydet. Başlangıç saatini, süreyi ve dosya boyutunu not et.
+7. **Sunucuya** sağ tıkla → **Backup Globals...** ve rol dosyasını yedeğin yanına, repo dışına kaydet. Parola hash'leri içerir: asla commit etme ve içeriğini gösterme.
+8. Yedekten sonra yapılan işi canlandırmak için [`sql/tr/07_changes_after_backup.sql`](sql/tr/07_changes_after_backup.sql) dosyasını bir kez (F5) çalıştır.
+9. [`sql/tr/08_simulate_data_loss.sql`](sql/tr/08_simulate_data_loss.sql) dosyasını `shop_recovery`'de bir kez (F5) çalıştır ve `incident_time` değerini not et.
 
 **Yedek dosyalarını, rol yedeklerini veya `secrets/` klasörünü asla commit etme.** Yedekler repo dışında saklanır.
 
