@@ -11,6 +11,7 @@ Bu notlar projeyi bir derse dönüştürür. Her derste öğrenilecek konular, k
 1. [Yedekleme ve kurtarmanın temelleri](#1-yedekleme-ve-kurtarmanın-temelleri)
 2. [Sunucu, veritabanları ve test verisi](#2-sunucu-veritabanları-ve-test-verisi)
 3. [İki veri kopyasının aynı olduğunu kanıtlamak](#3-iki-veri-kopyasının-aynı-olduğunu-kanıtlamak)
+4. [Mantıksal yedek almak](#4-mantıksal-yedek-almak)
 
 ---
 
@@ -108,5 +109,41 @@ Bu notlar projeyi bir derse dönüştürür. Her derste öğrenilecek konular, k
    → Hayır. `created_at` farklı yazılır; veri aynı olsa da metin ve özet değişir.
 3. Dosya neden dört ayrı `SELECT` yerine tek bir sonuç tablosu döndürüyor?
    → pgAdmin yalnızca son komutun sonucunu gösterir; tek tablo ayrıca ekran görüntüsü almak ve karşılaştırmak için daha kolaydır.
+
+</details>
+
+---
+
+## 4. Mantıksal yedek almak
+
+**Sonuçlar:** [`evidence/recovery-results.tr.md`](../evidence/recovery-results.tr.md)
+
+**Ana noktalar**
+
+- pgAdmin'deki *Backup...*, `pg_dump`'ı senin bilgisayarında çalıştırır. Sunucuya diğer istemciler gibi bağlanır; bu yüzden yedek dosyası konteynerin içine değil, Windows diskine yazılır.
+- `pg_dump` tutarlı bir anlık görüntü alır: kullanıcılar yedek sırasında yazmaya devam etse bile dosya, veritabanını yedeğin başladığı andaki haliyle içerir.
+- **Formatlar:**
+  - **Plain** (`.sql`): okunabilir SQL metni. `psql` ile geri yüklenir. Ya hepsi ya hiçbiri.
+  - **Custom** (`-Fc`): sıkıştırılmış tek dosya. `pg_restore` ile geri yüklenir; tek tablo seçebilir ve paralel geri yükleyebilir. En yaygın seçim.
+  - **Directory** (`-Fd`): her tablo için bir dosya; yedek alma da paralel yapılabilir. Büyük veritabanları için kullanışlı.
+  - **Tar** (`-Ft`): Custom gibidir ama sıkıştırılmaz.
+- Yedek, **tablo verisini ve nesne tanımlarını** saklar. İndeksler yalnızca `CREATE INDEX` komutu olarak saklanır ve geri yüklemede yeniden kurulur. 49 MB'lık veritabanının 2,48 MB'lık bir dosyaya dönüşmesinin ve geri yüklemenin yedeklemeden çok daha uzun sürebilmesinin sebebi budur.
+- **Başlangıç saatini** kaydet: o andan sonra yazılan her şey yedekte yoktur. RPO'nun temeli budur.
+
+**Püf noktaları**
+
+- ⚠️ Dosyayı repo dışında ve sunucunun kendi diski veya volume'u dışında sakla. Aynı diskteki yedek, diskle birlikte kaybolur.
+- ⚠️ `pg_dump` **tek bir veritabanını** yedekler. Roller ve tablespace'ler içinde yoktur; ayrı bir globals yedeği gerekir (sonraki ders).
+- ⚠️ `pg_dump` sürümü sunucuyla aynı ya da daha yeni olmalı. Hangisinin çalışacağını pgAdmin'in *Binary path* ayarı belirler.
+
+<details>
+<summary>Kendini kontrol et</summary>
+
+1. Yedek dosyası 2,48 MB, veritabanı 49 MB. Yedekte `order_items` primary key indeksinin verisi var mı? Evet/hayır ve bir gerekçe.
+   → Hayır. Yalnızca tanımı saklanır; indeks geri yüklemede yeniden kurulur.
+2. Yedek 18:41:54'te başlıyor ve 0,66 sn sürüyor. 18:42:10'da bir sipariş ekleniyor. Bu sipariş yedekte var mı?
+   → Hayır. Anlık görüntü alındıktan sonra yazıldı.
+3. Dün geceki yedekten yalnızca `app.customers` tablosunu geri yüklemen gerekiyor. Plain mi Custom mı: hangi format bunu doğrudan yapmanı sağlar?
+   → Custom. `pg_restore` tek bir tablo seçebilir; Plain dosyanın elle düzenlenmesi gerekir.
 
 </details>

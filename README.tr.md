@@ -4,7 +4,7 @@
 
 Bir PostgreSQL 18 veritabanını yedeklediğim, kazara veri kaybını canlandırdığım, yedeği geri yüklediğim ve geri gelen verinin yedekle aynı olduğunu SQL ile kanıtladığım uygulamalı bir laboratuvar projesi.
 
-> **Durum:** Devam ediyor. Veritabanı, test verisi ve doğrulama sorgusu hazır. Sıradaki adım yedek almak.
+> **Durum:** Devam ediyor. İlk yedek alındı ve ölçüldü ([sonuçlar](evidence/recovery-results.tr.md)). Sıradaki adım rolleri yedeklemek.
 >
 > Bu kişisel bir laboratuvar projesidir, üretim ortamı deneyimi değildir. Tüm veriler yapaydır.
 >
@@ -54,6 +54,7 @@ flowchart LR
 3. `shop_recovery`'ye bağlan, sonra [`sql/tr/03_schema.sql`](sql/tr/03_schema.sql) ve [`sql/tr/04_privileges.sql`](sql/tr/04_privileges.sql) dosyalarını çalıştır.
 4. [`sql/tr/05_load_data.sql`](sql/tr/05_load_data.sql) dosyasını son komutu hariç çalıştır, sonra `VACUUM` komutunu tek başına çalıştır.
 5. [`sql/tr/06_validate_recovery.sql`](sql/tr/06_validate_recovery.sql) dosyasının tamamını (F5) `shop_recovery`'de çalıştır ve sonucu referans değer olarak sakla.
+6. pgAdmin'de `shop_recovery`'ye sağ tıkla → **Backup...**, **Custom** formatını seç ve dosyayı repo **dışına** kaydet. Başlangıç saatini, süreyi ve dosya boyutunu not et.
 
 **Yedek dosyalarını, rol yedeklerini veya `secrets/` klasörünü asla commit etme.** Yedekler repo dışında saklanır.
 

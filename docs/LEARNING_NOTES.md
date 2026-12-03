@@ -11,6 +11,7 @@ These notes turn this project into a course. Each lesson lists the topics to lea
 1. [Backup and recovery basics](#1-backup-and-recovery-basics)
 2. [Server, databases and test data](#2-server-databases-and-test-data)
 3. [Proving that two copies of data are the same](#3-proving-that-two-copies-of-data-are-the-same)
+4. [Taking a logical backup](#4-taking-a-logical-backup)
 
 ---
 
@@ -108,5 +109,41 @@ These notes turn this project into a course. Each lesson lists the topics to lea
    → No. `created_at` is printed differently, so the text and the checksum change, even though the data is the same.
 3. Why does the file return one result set instead of four separate `SELECT`s?
    → pgAdmin shows only the last statement's result; one set is also easier to screenshot and compare.
+
+</details>
+
+---
+
+## 4. Taking a logical backup
+
+**Results:** [`evidence/recovery-results.md`](../evidence/recovery-results.md)
+
+**Key points**
+
+- pgAdmin's *Backup...* runs `pg_dump` on your computer. It connects to the server like any client, so the backup file is written to your Windows disk, not inside the container.
+- `pg_dump` takes a consistent snapshot: the file shows the database as it was at the moment the dump started, even if users keep writing during the dump.
+- **Formats:**
+  - **Plain** (`.sql`): readable SQL text. Restored with `psql`. All or nothing.
+  - **Custom** (`-Fc`): one compressed file. Restored with `pg_restore`, which can pick single tables and restore in parallel. The usual choice.
+  - **Directory** (`-Fd`): one file per table; it can also be **dumped** in parallel. Useful for large databases.
+  - **Tar** (`-Ft`): like Custom, but not compressed.
+- A dump stores **table data and object definitions**. Indexes are stored only as `CREATE INDEX` statements and are rebuilt during restore. That is why the 49 MB database became a 2.48 MB file, and why restore can take much longer than backup.
+- Record the **start time**: everything written after that moment is not in the backup. This is the basis of the RPO.
+
+**Pitfalls**
+
+- ⚠️ Store the file outside the repository and outside the server's own disk or volume. A backup on the same disk is lost together with the disk.
+- ⚠️ `pg_dump` backs up **one database**. Roles and tablespaces are not in it; they need a separate globals backup (next lesson).
+- ⚠️ The `pg_dump` version must be the same as the server's or newer. pgAdmin's *Binary path* setting chooses which one runs.
+
+<details>
+<summary>Check yourself</summary>
+
+1. The backup file is 2.48 MB, the database is 49 MB. Does the backup contain the data of the `order_items` primary key index? Answer yes/no with one reason.
+   → No. Only the definition is stored; the index is rebuilt during restore.
+2. The dump starts at 18:41:54 and takes 0.66 s. An order is inserted at 18:42:10. Is it in the backup?
+   → No. It was written after the snapshot was taken.
+3. You need to restore only `app.customers` from last night's backup. Plain or Custom: which format lets you do this directly?
+   → Custom. `pg_restore` can select a single table; a Plain file has to be edited by hand.
 
 </details>

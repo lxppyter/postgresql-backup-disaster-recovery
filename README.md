@@ -4,7 +4,7 @@
 
 A hands-on lab project in which I back up a PostgreSQL 18 database, simulate accidental data loss, restore the backup and prove with SQL that the restored data matches the backup.
 
-> **Status:** In progress. The database, test data and validation query are ready. Taking the backup is next.
+> **Status:** In progress. The first backup is taken and measured ([results](evidence/recovery-results.md)). Backing up the roles is next.
 >
 > This is a personal lab project, not production experience. All data is synthetic.
 >
@@ -54,6 +54,7 @@ flowchart LR
 3. Connect to `shop_recovery`, then run [`sql/03_schema.sql`](sql/03_schema.sql) and [`sql/04_privileges.sql`](sql/04_privileges.sql).
 4. Run [`sql/05_load_data.sql`](sql/05_load_data.sql) without its last statement, then run the `VACUUM` statement on its own.
 5. Run [`sql/06_validate_recovery.sql`](sql/06_validate_recovery.sql) as a whole file (F5) in `shop_recovery` and keep the result as the reference values.
+6. In pgAdmin, right-click `shop_recovery` → **Backup...**, choose the **Custom** format and save the file **outside** the repository. Record the start time, duration and file size.
 
 **Never commit backup files, role dumps or the `secrets/` folder.** Backups are stored outside the repository.
 
